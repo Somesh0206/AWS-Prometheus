@@ -34,6 +34,7 @@ import { ExitInterviewStudio } from './components/ExitInterviewStudio';
 import { LoginPortal } from './components/LoginPortal';
 import { ModalDialog } from './components/ModalDialog';
 import { SocietyHubEvents } from './components/SocietyHubEvents';
+import { VaultLoadingWindow } from './components/VaultLoadingWindow';
 import { VaultOverview } from './components/VaultOverview';
 import {
   buildSocietySeedData,
@@ -137,6 +138,25 @@ export function App() {
   const [adminLockedModalOpen, setAdminLockedModalOpen] = useState<boolean>(false);
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [loaderState, setLoaderState] = useState<{
+    visible: boolean;
+    title: string;
+    subtitle: string;
+    durationMs: number;
+  }>({
+    visible: true,
+    title: 'Synthesizing Senior Handover...',
+    subtitle: 'Extracting tribal knowledge & organizing KIIT archive records...',
+    durationMs: 1650,
+  });
+
+  const triggerLoader = (
+    title = 'Synthesizing Senior Handover...',
+    subtitle = 'Extracting tribal knowledge & organizing KIIT archive records...',
+    durationMs = 1250
+  ) => {
+    setLoaderState({ visible: true, title, subtitle, durationMs });
+  };
 
   // Add New Society (Admin Only) Form State
   const [newSocName, setNewSocName] = useState('');
@@ -332,6 +352,11 @@ export function App() {
       ],
     }));
 
+    triggerLoader(
+      'Synthesizing Senior Handover...',
+      `Compiling ${newDossier.code} into ${activeSociety.name} Decision-Graph & Alumni RAG...`,
+      1350
+    );
     showToast(
       `Sealed ${newDossier.code} for ${activeSociety.name}! Synced across Graph, Accounts & Alumni RAG.`
     );
@@ -734,33 +759,49 @@ export function App() {
   // If unauthenticated, show the 3-tab KIIT University Login Portal
   if (!session) {
     return (
-      <LoginPortal
-        societies={societies}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        initialTab={loginDefaultTab}
-        onLogin={(newSession) => {
-          setSession(newSession);
-          const soc = societies.find((s) => s.id === newSession.societyId);
-          // Drop logged-in Alumni straight into Alumni Connect Chat!
-          if (newSession.mode === 'alumni') {
-            setActiveTab('alumniChat');
-            showToast(
-              `Welcome back, ${newSession.userName} (${newSession.graduationBatch})! Connected to ${soc?.name} Alumni Chat.`
-            );
-          } else if (newSession.mode === 'admin') {
-            setActiveTab('overview');
-            showToast(
-              `Signed in as KSAC Super Admin — full society provisioning enabled.`
-            );
-          } else {
-            setActiveTab('interview');
-            showToast(
-              `Welcome, ${newSession.userName}! Entered ${soc?.name ?? 'Society'} Vault.`
-            );
+      <>
+        <VaultLoadingWindow
+          visible={loaderState.visible}
+          title={loaderState.title}
+          subtitle={loaderState.subtitle}
+          durationMs={loaderState.durationMs}
+          onComplete={() =>
+            setLoaderState((prev) => ({ ...prev, visible: false }))
           }
-        }}
-      />
+        />
+        <LoginPortal
+          societies={societies}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          initialTab={loginDefaultTab}
+          onLogin={(newSession) => {
+            setSession(newSession);
+            const soc = societies.find((s) => s.id === newSession.societyId);
+            triggerLoader(
+              `Loading ${soc?.shortName ?? 'KIIT'} Handover Vault...`,
+              `Extracting tribal knowledge & syncing ${soc?.name ?? 'society'} records...`,
+              1200
+            );
+            // Drop logged-in Alumni straight into Alumni Connect Chat!
+            if (newSession.mode === 'alumni') {
+              setActiveTab('alumniChat');
+              showToast(
+                `Welcome back, ${newSession.userName} (${newSession.graduationBatch})! Connected to ${soc?.name} Alumni Chat.`
+              );
+            } else if (newSession.mode === 'admin') {
+              setActiveTab('overview');
+              showToast(
+                `Signed in as KSAC Super Admin — full society provisioning enabled.`
+              );
+            } else {
+              setActiveTab('interview');
+              showToast(
+                `Welcome, ${newSession.userName}! Entered ${soc?.name ?? 'Society'} Vault.`
+              );
+            }
+          }}
+        />
+      </>
     );
   }
 
@@ -853,6 +894,15 @@ export function App() {
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row vault-canvas">
+      <VaultLoadingWindow
+        visible={loaderState.visible}
+        title={loaderState.title}
+        subtitle={loaderState.subtitle}
+        durationMs={loaderState.durationMs}
+        onComplete={() =>
+          setLoaderState((prev) => ({ ...prev, visible: false }))
+        }
+      />
       {/* LEFT SIDEBAR */}
       <aside
         className="hidden lg:flex lg:flex-col lg:w-64 shrink-0 border-r sticky top-0 h-screen sidebar-surface"
@@ -865,13 +915,17 @@ export function App() {
             className="flex items-center gap-3 text-left cursor-pointer w-full group"
           >
             <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+              className="w-10 h-10 rounded-xl flex items-center justify-center p-1 border shrink-0 transition-transform group-hover:scale-105"
               style={{
-                backgroundColor: 'var(--espresso)',
-                color: 'var(--bg-surface)',
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
               }}
             >
-              <Archive className="w-4 h-4" />
+              <img
+                src="/kiit-handover-logo.png"
+                alt="Handover Vault Logo"
+                className="w-full h-full object-contain"
+              />
             </div>
             <div>
               <div className="font-editorial text-[19px] font-bold leading-none">
@@ -1067,7 +1121,12 @@ export function App() {
               {mobileNavOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
 
-            <span className="lg:hidden font-editorial font-bold text-lg shrink-0">
+            <span className="lg:hidden inline-flex items-center gap-2 font-editorial font-bold text-lg shrink-0">
+              <img
+                src="/kiit-handover-logo.png"
+                alt="Handover Vault Logo"
+                className="w-7 h-7 object-contain"
+              />
               Handover Vault
             </span>
 
@@ -1412,6 +1471,11 @@ export function App() {
                         onClick={() => {
                           setSession({ ...session, societyId: soc.id });
                           setSocietyDirectoryOpen(false);
+                          triggerLoader(
+                            `Loading ${soc.shortName} Handover Vault...`,
+                            `Indexing ${soc.name} events, recruitments & alumni records...`,
+                            1100
+                          );
                           showToast(`Switched Admin view to ${soc.name} Vault.`);
                         }}
                         className="font-semibold cursor-pointer hover:underline"

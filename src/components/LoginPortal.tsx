@@ -308,13 +308,17 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
       >
         <div className="flex items-center gap-3">
           <div
-            className="w-9 h-9 rounded-xl flex items-center justify-center"
+            className="w-10 h-10 rounded-xl flex items-center justify-center p-1 border"
             style={{
-              backgroundColor: 'var(--espresso)',
-              color: 'var(--bg-surface)',
+              backgroundColor: 'var(--bg-warm-card)',
+              borderColor: 'var(--border-subtle)',
             }}
           >
-            <Archive className="w-4 h-4" />
+            <img
+              src="/kiit-handover-logo.png"
+              alt="Handover Vault Logo"
+              className="w-full h-full object-contain"
+            />
           </div>
           <div>
             <div className="font-editorial text-lg font-bold leading-none">

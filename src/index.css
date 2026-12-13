@@ -504,6 +504,33 @@ dialog.vault-dialog::backdrop {
   animation: toast-slide 280ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+@keyframes loader-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-loader-spin {
+  animation: loader-spin 14s linear infinite;
+}
+
+@keyframes loader-float {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-5px) scale(1.02);
+  }
+}
+
+.animate-loader-float {
+  animation: loader-float 2.8s ease-in-out infinite;
+}
+
 /* Custom thin KIIT scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
