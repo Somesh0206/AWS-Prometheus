@@ -17,11 +17,7 @@ import {
   Sparkles,
   Wallet,
 } from 'lucide-react';
-import {
-  DecisionNode,
-  NodeCategory,
-  NodeOutcome,
-} from '../types/vault';
+import { DecisionNode, NodeCategory, NodeOutcome } from '../types/vault';
 import { ModalDialog } from './ModalDialog';
 
 interface DecisionGraphReplayProps {
@@ -33,22 +29,25 @@ interface DecisionGraphReplayProps {
 
 const OUTCOME_META: Record<
   NodeOutcome,
-  { label: string; colorVar: string; softVar: string }
+  { label: string; stroke: string; pillBg: string; pillInk: string }
 > = {
   succeeded: {
-    label: 'SUCCEEDED',
-    colorVar: 'var(--accent-emerald)',
-    softVar: 'var(--accent-emerald-soft)',
+    label: 'WORKED WELL',
+    stroke: '#15803D',
+    pillBg: 'var(--accent-emerald-soft)',
+    pillInk: 'var(--accent-emerald)',
   },
   failed: {
-    label: 'FAILED / POST-MORTEM',
-    colorVar: 'var(--accent-vermilion)',
-    softVar: 'var(--accent-vermilion-soft)',
+    label: 'FAILED • POST-MORTEM',
+    stroke: '#BE123C',
+    pillBg: 'var(--accent-rose-soft)',
+    pillInk: 'var(--accent-rose)',
   },
   pivoted: {
     label: 'PIVOTED',
-    colorVar: 'var(--accent-amber)',
-    softVar: 'var(--accent-amber-soft)',
+    stroke: '#F59E0B',
+    pillBg: 'var(--accent-tint)',
+    pillInk: 'var(--accent-amber-ink)',
   },
 };
 
@@ -86,7 +85,6 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
   const [newWhy, setNewWhy] = useState('');
   const [newRule, setNewRule] = useState('');
 
-  // Chronologically sorted nodes for replay
   const chronological = useMemo(() => {
     return [...nodes].sort((a, b) => {
       if (a.year !== b.year) return a.year - b.year;
@@ -111,12 +109,10 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
     );
   }, [chronological, filteredNodes, replayIndex]);
 
-  // Keep replayIndex clamped when nodes change
   useEffect(() => {
     setReplayIndex(chronological.length - 1);
   }, [chronological.length]);
 
-  // Replay timer loop
   useEffect(() => {
     if (!isReplaying) return;
     const timer = window.setInterval(() => {
@@ -130,7 +126,7 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
         if (targetNode) setSelectedId(targetNode.id);
         return next;
       });
-    }, 1700);
+    }, 1550);
     return () => window.clearInterval(timer);
   }, [isReplaying, chronological]);
 
@@ -147,7 +143,7 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
       if (chronological[0]) setSelectedId(chronological[0].id);
     }
     setIsReplaying(true);
-    onNotify('Replaying institutional decision history chronologically…');
+    onNotify('Replaying club decision history chronologically…');
   };
 
   const handleStep = (delta: number) => {
@@ -162,10 +158,9 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
   const handleCreateNode = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim() || !newRule.trim()) {
-      onNotify('Please provide at least a title and a resulting playbook rule.');
+      onNotify('Enter an initiative title and playbook rule to save.');
       return;
     }
-
     const parsedYear = Number(newQuarter.match(/\d{4}/)?.[0] ?? 2026);
     const colIndex = nodes.length % 3;
     const created: DecisionNode = {
@@ -181,7 +176,7 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
       summary: newHappened.trim() || newTried.trim() || newRule.trim(),
       whatWasTried: newTried.trim() || 'Logged new initiative experiment.',
       whatHappened: newHappened.trim() || 'Outcome recorded in Vault.',
-      whyItHappened: newWhy.trim() || 'Captured from team retrospective.',
+      whyItHappened: newWhy.trim() || 'Captured from post-event retrospective.',
       playbookRule: newRule.trim(),
       parentIds: newParentId ? [newParentId] : [],
       x: 845,
@@ -208,7 +203,6 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
     setNewRule('');
   };
 
-  // Compute edges between visible nodes
   const edges = useMemo(() => {
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const list: { from: DecisionNode; to: DecisionNode; active: boolean }[] = [];
@@ -229,75 +223,80 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
   const currentReplayNode = chronological[replayIndex];
 
   return (
-    <div className="space-y-5">
-      {/* Header & Replay Controls */}
-      <div className="vault-card-strong p-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b" style={{ borderColor: 'var(--border-hairline)' }}>
+    <div className="space-y-6 animate-page-reveal">
+      {/* Header Card — Single Terracotta CTA for Replay History */}
+      <section className="vault-card p-6 animate-stagger-1">
+        <div
+          className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
           <div>
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex flex-wrap items-center gap-2 mb-1.5 text-xs">
               <span
-                className="stamp-badge"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold"
                 style={{
-                  color: 'var(--accent-cobalt)',
-                  backgroundColor: 'var(--accent-cobalt-soft)',
+                  backgroundColor: 'var(--accent-tint)',
+                  color: 'var(--accent-amber-ink)',
                 }}
               >
-                <GitBranch className="w-3 h-3" />
-                CAUSAL DECISION GRAPH · 2023–2026
+                <GitBranch className="w-3.5 h-3.5" />
+                Decision-Graph &amp; Post-Mortem Replay
               </span>
-              <span className="font-mono-tech text-xs" style={{ color: 'var(--ink-muted)' }}>
-                {nodes.length} LINKED INITIATIVES
+              <span style={{ color: 'var(--text-muted)' }}>
+                {nodes.length} linked initiatives • 2023–2026
               </span>
             </div>
-            <h2 className="font-editorial text-2xl sm:text-3xl font-semibold">
-              Decision-Graph &amp; “Post-Mortem” Replay
-            </h2>
-            <p className="text-sm mt-1" style={{ color: 'var(--ink-secondary)' }}>
-              Click any past club initiative to trace budgets, sponsor emails, failures, and how
-              each post-mortem forged a permanent playbook rule.
+            <h1 className="font-editorial text-3xl font-bold tracking-tight">
+              Past Decisions
+            </h1>
+            <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
+              Click any past initiative to inspect budgets, sponsor emails, what failed, and the
+              Bedrock-synthesized playbook rule it created.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setAddModalOpen(true)}
-              className="vault-btn vault-btn-primary px-3.5 py-2 text-xs"
-            >
-              <Plus className="w-4 h-4" />
-              Log Decision / Post-Mortem
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setAddModalOpen(true)}
+            className="vault-btn vault-btn-ghost px-4 py-2 text-xs shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            Log New Decision
+          </button>
         </div>
 
-        {/* Replay Scrubber + Filters */}
+        {/* Replay Transport + Filters */}
         <div className="pt-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-          {/* Post-Mortem Replay Transport */}
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => handleStep(-1)}
               disabled={replayIndex <= 0}
-              aria-label="Step back in timeline"
+              aria-label="Step back"
               className="vault-btn vault-btn-ghost p-2"
             >
               <SkipBack className="w-4 h-4" />
             </button>
+
+            {/* Primary Terracotta CTA on this page */}
             <button
               type="button"
               onClick={handleToggleReplay}
-              className={`vault-btn px-3.5 py-2 text-xs ${
-                isReplaying ? 'vault-btn-accent' : 'vault-btn-primary'
-              }`}
+              className="vault-btn vault-btn-terracotta px-4 py-2 text-xs"
             >
-              {isReplaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+              {isReplaying ? (
+                <Pause className="w-3.5 h-3.5" />
+              ) : (
+                <Play className="w-3.5 h-3.5 fill-current" />
+              )}
               {isReplaying ? 'Pause Replay' : 'Replay History'}
             </button>
+
             <button
               type="button"
               onClick={() => handleStep(1)}
               disabled={replayIndex >= chronological.length - 1}
-              aria-label="Step forward in timeline"
+              aria-label="Step forward"
               className="vault-btn vault-btn-ghost p-2"
             >
               <SkipForward className="w-4 h-4" />
@@ -315,14 +314,14 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
                   setReplayIndex(idx);
                   if (chronological[idx]) setSelectedId(chronological[idx].id);
                 }}
-                aria-label="Post-mortem replay timeline scrubber"
-                className="w-28 sm:w-40 accent-current cursor-pointer"
+                aria-label="Timeline scrubber"
+                className="w-28 sm:w-40 cursor-pointer accent-[#D94E28]"
               />
               <span
-                className="font-mono-tech text-xs px-2 py-1 rounded border"
+                className="font-mono-tech text-xs px-2.5 py-1 rounded-lg border"
                 style={{
-                  backgroundColor: 'var(--bg-subtle)',
-                  borderColor: 'var(--border-hairline)',
+                  backgroundColor: 'var(--bg-warm-card)',
+                  borderColor: 'var(--border-subtle)',
                 }}
               >
                 {currentReplayNode?.quarter ?? '2026'} ({replayIndex + 1}/{chronological.length})
@@ -330,24 +329,21 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
             </div>
           </div>
 
-          {/* Filter Pills */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <Filter className="w-3.5 h-3.5 mr-1" style={{ color: 'var(--ink-muted)' }} />
+            <Filter className="w-3.5 h-3.5 mr-1" style={{ color: 'var(--text-muted)' }} />
             {(['all', 'sponsorship', 'tech', 'events', 'finance'] as const).map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
-                className="px-2.5 py-1 rounded-md text-xs font-medium border cursor-pointer transition-colors"
+                className="px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer transition-colors"
                 style={{
                   backgroundColor:
-                    categoryFilter === cat ? 'var(--ink-primary)' : 'var(--bg-canvas)',
+                    categoryFilter === cat ? 'var(--espresso)' : 'var(--bg-warm-card)',
                   color:
-                    categoryFilter === cat ? 'var(--bg-surface)' : 'var(--ink-secondary)',
+                    categoryFilter === cat ? 'var(--bg-surface)' : 'var(--text-secondary)',
                   borderColor:
-                    categoryFilter === cat
-                      ? 'var(--ink-primary)'
-                      : 'var(--border-hairline)',
+                    categoryFilter === cat ? 'var(--espresso)' : 'var(--border-subtle)',
                 }}
               >
                 {cat === 'all' ? 'All Areas' : CATEGORY_LABELS[cat]}
@@ -358,59 +354,56 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
               onClick={() =>
                 setOutcomeFilter((prev) => (prev === 'failed' ? 'all' : 'failed'))
               }
-              className="px-2.5 py-1 rounded-md text-xs font-mono-tech font-bold border cursor-pointer transition-colors"
+              className="px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition-colors"
               style={{
                 backgroundColor:
                   outcomeFilter === 'failed'
-                    ? 'var(--accent-vermilion)'
-                    : 'var(--accent-vermilion-soft)',
-                color:
-                  outcomeFilter === 'failed' ? '#ffffff' : 'var(--accent-vermilion)',
-                borderColor: 'var(--accent-vermilion)',
+                    ? 'var(--accent-rose)'
+                    : 'var(--accent-rose-soft)',
+                color: outcomeFilter === 'failed' ? '#ffffff' : 'var(--accent-rose)',
+                borderColor: 'rgba(190, 18, 60, 0.28)',
               }}
             >
-              {outcomeFilter === 'failed' ? '✓ Failures Only' : 'Show Failures Only'}
+              {outcomeFilter === 'failed' ? '✓ Failures Only' : 'Failures Only'}
             </button>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Interactive SVG Causal Graph + Case File Inspector */}
+      {/* Visual Causal Graph + Case File Inspector */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        {/* Visual Graph Canvas */}
-        <div className="xl:col-span-7 vault-card overflow-hidden flex flex-col">
+        <section className="xl:col-span-7 vault-card overflow-hidden flex flex-col animate-stagger-2">
           <div
-            className="px-4 py-2.5 border-b flex items-center justify-between text-xs font-mono-tech"
+            className="px-5 py-3 border-b flex flex-wrap items-center justify-between gap-2 text-xs"
             style={{
-              borderColor: 'var(--border-hairline)',
-              backgroundColor: 'var(--bg-subtle)',
+              borderColor: 'var(--border-subtle)',
+              backgroundColor: 'var(--bg-warm-card)',
             }}
           >
-            <span>INTERACTIVE CAUSAL TIMELINE (CLICK ANY NODE)</span>
-            <div className="flex items-center gap-3">
-              <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: 'var(--accent-emerald)' }} />
-                Succeeded
+            <span className="font-semibold">Interactive Causal Timeline</span>
+            <div className="flex items-center gap-3 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: '#15803D' }} />
+                Worked
               </span>
-              <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: 'var(--accent-vermilion)' }} />
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: '#BE123C' }} />
                 Failed
               </span>
-              <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: 'var(--accent-amber)' }} />
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: '#F59E0B' }} />
                 Pivoted
               </span>
             </div>
           </div>
 
-          <div className="overflow-x-auto archival-grid p-3 flex-1">
+          <div className="overflow-x-auto p-3 flex-1" style={{ backgroundColor: 'var(--bg-surface)' }}>
             <svg
               viewBox="0 0 1060 520"
               className="w-full min-w-[680px] h-[460px] select-none"
               role="img"
-              aria-label="Interactive club decision graph from 2023 to 2026"
+              aria-label="Causal club decision graph from 2023 to 2026"
             >
-              {/* Year Column Guides */}
               {[
                 { year: '2023', x: 115 },
                 { year: '2024', x: 365 },
@@ -423,8 +416,8 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
                     y1={36}
                     x2={col.x}
                     y2={505}
-                    stroke="var(--border-hairline)"
-                    strokeDasharray="4 5"
+                    stroke="var(--border-subtle)"
+                    strokeDasharray="4 6"
                   />
                   <text
                     x={col.x}
@@ -432,19 +425,19 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
                     textAnchor="middle"
                     className="font-mono-tech"
                     style={{
-                      fill: 'var(--ink-muted)',
-                      fontSize: '12px',
-                      fontWeight: 700,
+                      fill: 'var(--text-muted)',
+                      fontSize: '11px',
+                      fontWeight: 600,
                     }}
                   >
-                    YEAR {col.year}
+                    {col.year}
                   </text>
                 </g>
               ))}
 
-              {/* Curved Causal Edges */}
+              {/* Flowing Bezier Causal Edges */}
               {edges.map(({ from, to, active }, idx) => {
-                const startX = from.x + 175;
+                const startX = from.x + 178;
                 const startY = from.y + 34;
                 const endX = to.x;
                 const endY = to.y + 34;
@@ -456,22 +449,22 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
                     key={idx}
                     d={d}
                     fill="none"
-                    stroke={active ? 'var(--accent-cobalt)' : 'var(--ink-muted)'}
-                    strokeWidth={active ? 2.8 : 1.6}
-                    strokeOpacity={visible ? (active ? 0.95 : 0.45) : 0.1}
+                    stroke={active ? '#F59E0B' : '#D6CEC2'}
+                    strokeWidth={active ? 3 : 1.6}
+                    strokeOpacity={visible ? (active ? 0.95 : 0.7) : 0.14}
                     strokeDasharray={active ? '8 6' : undefined}
                     className={active ? 'animate-dash-flow' : undefined}
                   />
                 );
               })}
 
-              {/* Decision Nodes */}
+              {/* Interactive Nodes with Active Beacon Animation */}
               {nodes.map((node) => {
                 const isSelected = selectedNode?.id === node.id;
                 const isVisible = visibleIdSet.has(node.id);
                 const meta = OUTCOME_META[node.outcome];
-                const titleLine1 =
-                  node.title.length > 23 ? `${node.title.slice(0, 22)}…` : node.title;
+                const titleLine =
+                  node.title.length > 22 ? `${node.title.slice(0, 21)}…` : node.title;
                 return (
                   <g
                     key={node.id}
@@ -483,71 +476,70 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
                     }}
                     style={{
                       cursor: 'pointer',
-                      opacity: isVisible ? 1 : 0.22,
-                      transition: 'opacity 250ms ease',
+                      opacity: isVisible ? 1 : 0.2,
+                      transition: 'opacity 280ms ease',
                     }}
                   >
-                    {/* Tactile Offset Shadow */}
-                    <rect
-                      x={isSelected ? 4 : 2}
-                      y={isSelected ? 4 : 2}
-                      width={178}
-                      height={68}
-                      rx={10}
-                      fill={isSelected ? 'var(--ink-primary)' : 'rgba(20,23,26,0.14)'}
-                    />
-                    {/* Card Body */}
-                    <rect
-                      x={0}
-                      y={0}
-                      width={178}
-                      height={68}
-                      rx={10}
-                      fill="var(--bg-surface)"
-                      stroke={isSelected ? meta.colorVar : 'var(--border-strong)'}
-                      strokeWidth={isSelected ? 2.4 : 1.3}
-                    />
-                    {/* Left Outcome Stripe */}
+                    {isSelected && (
+                      <rect
+                        x={-5}
+                        y={-5}
+                        width={188}
+                        height={78}
+                        rx={14}
+                        fill="none"
+                        stroke={meta.stroke}
+                        strokeWidth={2}
+                        className="animate-node-beacon"
+                      />
+                    )}
                     <rect
                       x={0}
                       y={0}
-                      width={7}
+                      width={178}
                       height={68}
-                      rx={3}
-                      fill={meta.colorVar}
+                      rx={12}
+                      fill={isSelected ? 'var(--bg-warm-card)' : 'var(--bg-surface)'}
+                      stroke={isSelected ? meta.stroke : 'var(--border-subtle)'}
+                      strokeWidth={isSelected ? 2 : 1.2}
                     />
-                    {/* Quarter + Outcome Badge */}
+                    <rect
+                      x={0}
+                      y={10}
+                      width={4.5}
+                      height={48}
+                      rx={2.5}
+                      fill={meta.stroke}
+                    />
                     <text
-                      x={16}
-                      y={20}
+                      x={14}
+                      y={21}
                       className="font-mono-tech"
                       style={{
-                        fill: meta.colorVar,
-                        fontSize: '10px',
+                        fill: meta.stroke,
+                        fontSize: '9.5px',
                         fontWeight: 700,
                       }}
                     >
-                      {node.quarter} · {node.outcome.toUpperCase()}
+                      {node.quarter} • {node.outcome.toUpperCase()}
                     </text>
-                    {/* Title */}
                     <text
-                      x={16}
+                      x={14}
                       y={39}
                       style={{
-                        fill: 'var(--ink-primary)',
+                        fill: 'var(--text-primary)',
                         fontSize: '12px',
-                        fontWeight: 700,
+                        fontWeight: 600,
                       }}
                     >
-                      {titleLine1}
+                      {titleLine}
                     </text>
-                    {/* Budget Delta */}
                     <text
-                      x={16}
+                      x={14}
                       y={56}
                       className="font-mono-tech"
                       style={{
-                        fill: 'var(--ink-secondary)',
+                        fill: 'var(--text-muted)',
                         fontSize: '10px',
                       }}
                     >
@@ -558,24 +550,27 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
               })}
             </svg>
           </div>
-        </div>
+        </section>
 
-        {/* Right: Archival Post-Mortem Case File Inspector */}
+        {/* Right: Case File Drawer (Raw Artifacts White vs AI Playbook Rule Amber) */}
         {selectedNode && (
-          <div className="xl:col-span-5 vault-card-strong flex flex-col overflow-hidden">
+          <section
+            key={selectedNode.id}
+            className="xl:col-span-5 vault-card overflow-hidden flex flex-col animate-extract-pop"
+          >
             <div
-              className="p-4 border-b"
+              className="p-5 border-b"
               style={{
-                borderColor: 'var(--border-hairline)',
-                backgroundColor: 'var(--bg-subtle)',
+                borderColor: 'var(--border-subtle)',
+                backgroundColor: 'var(--bg-warm-card)',
               }}
             >
               <div className="flex items-center justify-between gap-2 mb-2">
                 <span
-                  className="stamp-badge"
+                  className="inline-flex items-center gap-1.5 font-mono-tech text-[10px] font-bold px-2.5 py-1 rounded-full"
                   style={{
-                    color: OUTCOME_META[selectedNode.outcome].colorVar,
-                    backgroundColor: OUTCOME_META[selectedNode.outcome].softVar,
+                    backgroundColor: OUTCOME_META[selectedNode.outcome].pillBg,
+                    color: OUTCOME_META[selectedNode.outcome].pillInk,
                   }}
                 >
                   {selectedNode.outcome === 'succeeded' && <CheckCircle2 className="w-3 h-3" />}
@@ -583,103 +578,86 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
                   {selectedNode.outcome === 'pivoted' && <RefreshCw className="w-3 h-3" />}
                   {OUTCOME_META[selectedNode.outcome].label}
                 </span>
-                <span className="font-mono-tech text-xs" style={{ color: 'var(--ink-muted)' }}>
-                  {selectedNode.quarter} · {CATEGORY_LABELS[selectedNode.category]}
+                <span className="font-mono-tech text-xs" style={{ color: 'var(--text-muted)' }}>
+                  {selectedNode.quarter} • {CATEGORY_LABELS[selectedNode.category]}
                 </span>
               </div>
-              <h3 className="font-editorial text-xl font-semibold leading-snug">
+              <h2 className="font-editorial text-xl font-bold leading-snug">
                 {selectedNode.title}
-              </h3>
-              <p className="text-xs mt-1" style={{ color: 'var(--ink-secondary)' }}>
-                Owner: <strong>{selectedNode.owner}</strong>
+              </h2>
+              <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
+                Led by <strong>{selectedNode.owner}</strong>
               </p>
             </div>
 
-            <div className="p-4 space-y-4 overflow-y-auto max-h-[460px] text-sm">
-              {/* Budget Comparison */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <div
-                  className="p-2.5 rounded-lg border"
-                  style={{
-                    backgroundColor: 'var(--bg-canvas)',
-                    borderColor: 'var(--border-hairline)',
-                  }}
-                >
-                  <div className="font-mono-tech text-[10px] uppercase flex items-center gap-1" style={{ color: 'var(--ink-muted)' }}>
+            <div className="p-5 space-y-4 overflow-y-auto max-h-[450px] text-sm">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="vault-subcard p-3">
+                  <div className="text-[11px] flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
                     <Wallet className="w-3 h-3" /> Planned
                   </div>
                   <div className="font-mono-tech font-bold text-sm mt-0.5">
                     {selectedNode.budgetPlanned}
                   </div>
                 </div>
-                <div
-                  className="p-2.5 rounded-lg border"
-                  style={{
-                    backgroundColor: 'var(--bg-canvas)',
-                    borderColor: 'var(--border-hairline)',
-                  }}
-                >
-                  <div className="font-mono-tech text-[10px] uppercase" style={{ color: 'var(--ink-muted)' }}>
+                <div className="vault-subcard p-3">
+                  <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
                     Actual Outcome
                   </div>
                   <div
                     className="font-mono-tech font-bold text-sm mt-0.5"
-                    style={{ color: OUTCOME_META[selectedNode.outcome].colorVar }}
+                    style={{ color: OUTCOME_META[selectedNode.outcome].pillInk }}
                   >
                     {selectedNode.budgetActual}
                   </div>
                 </div>
               </div>
 
-              {/* Structured Post-Mortem Breakdown */}
               <div className="space-y-2.5 text-xs leading-relaxed">
                 <div>
-                  <span className="font-mono-tech uppercase font-bold block mb-0.5" style={{ color: 'var(--ink-muted)' }}>
-                    1. What Was Tried
+                  <span className="font-semibold uppercase tracking-wide block mb-0.5" style={{ color: 'var(--text-muted)' }}>
+                    What Was Tried
                   </span>
                   <p>{selectedNode.whatWasTried}</p>
                 </div>
                 <div>
-                  <span className="font-mono-tech uppercase font-bold block mb-0.5" style={{ color: 'var(--ink-muted)' }}>
-                    2. What Happened
+                  <span className="font-semibold uppercase tracking-wide block mb-0.5" style={{ color: 'var(--text-muted)' }}>
+                    What Happened
                   </span>
                   <p>{selectedNode.whatHappened}</p>
                 </div>
                 <div>
-                  <span className="font-mono-tech uppercase font-bold block mb-0.5" style={{ color: 'var(--ink-muted)' }}>
-                    3. Root Cause (Why)
+                  <span className="font-semibold uppercase tracking-wide block mb-0.5" style={{ color: 'var(--text-muted)' }}>
+                    Root Cause (Why)
                   </span>
                   <p>{selectedNode.whyItHappened}</p>
                 </div>
               </div>
 
-              {/* Playbook Rule Callout */}
-              <div
-                className="p-3 rounded-xl border-l-4 text-xs"
-                style={{
-                  backgroundColor: 'var(--accent-cobalt-soft)',
-                  borderLeftColor: 'var(--accent-cobalt)',
-                }}
-              >
-                <div className="font-mono-tech text-[10px] font-bold uppercase mb-1 flex items-center gap-1" style={{ color: 'var(--accent-cobalt)' }}>
-                  <Sparkles className="w-3 h-3" /> Living Playbook Rule
+              {/* Amber AI-Synthesized Playbook Rule */}
+              <div className="ai-provenance-box p-3.5 text-xs leading-relaxed">
+                <div className="font-mono-tech text-[10px] font-bold uppercase mb-1 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  AWS Bedrock Synthesized Playbook Rule
                 </div>
-                <p className="font-medium leading-relaxed">{selectedNode.playbookRule}</p>
+                <p className="font-medium" style={{ color: 'var(--text-primary)' }}>
+                  {selectedNode.playbookRule}
+                </p>
               </div>
 
-              {/* Linked Club Artifacts */}
+              {/* Raw Senior Artifacts (Pure White Surface) */}
               <div>
-                <div className="font-mono-tech text-[10px] font-bold uppercase mb-2" style={{ color: 'var(--ink-muted)' }}>
-                  Linked Primary Artifacts ({selectedNode.artifacts.length})
+                <div className="text-[11px] font-semibold uppercase tracking-wide mb-2" style={{ color: 'var(--text-muted)' }}>
+                  Raw Club Artifacts ({selectedNode.artifacts.length})
                 </div>
                 <div className="space-y-2">
                   {selectedNode.artifacts.map((art) => (
                     <div
                       key={art.id}
-                      className="p-2.5 rounded-lg border text-xs"
+                      className="p-3 rounded-xl border text-xs"
                       style={{
-                        backgroundColor: 'var(--bg-canvas)',
-                        borderColor: 'var(--border-hairline)',
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-subtle)',
                       }}
                     >
                       <div className="flex items-center justify-between gap-2 font-mono-tech text-[11px] font-semibold">
@@ -687,13 +665,13 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
                           {art.type === 'email' ? (
                             <Mail className="w-3.5 h-3.5" style={{ color: 'var(--accent-cobalt)' }} />
                           ) : (
-                            <FileText className="w-3.5 h-3.5" style={{ color: 'var(--accent-amber)' }} />
+                            <FileText className="w-3.5 h-3.5" style={{ color: 'var(--text-secondary)' }} />
                           )}
                           {art.label}
                         </span>
-                        <span style={{ color: 'var(--ink-muted)' }}>{art.date}</span>
+                        <span style={{ color: 'var(--text-muted)' }}>{art.date}</span>
                       </div>
-                      <p className="mt-1.5 italic" style={{ color: 'var(--ink-secondary)' }}>
+                      <p className="mt-1.5 italic" style={{ color: 'var(--text-secondary)' }}>
                         {art.excerpt}
                       </p>
                     </div>
@@ -702,12 +680,11 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
               </div>
             </div>
 
-            {/* Action Footer */}
             <div
-              className="p-3.5 border-t flex items-center gap-2"
+              className="p-4 border-t"
               style={{
-                borderColor: 'var(--border-hairline)',
-                backgroundColor: 'var(--bg-subtle)',
+                borderColor: 'var(--border-subtle)',
+                backgroundColor: 'var(--bg-warm-card)',
               }}
             >
               <button
@@ -717,74 +694,55 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
                     `What lessons and playbook guardrails should we apply from "${selectedNode.title}" (${selectedNode.quarter})?`
                   )
                 }
-                className="vault-btn vault-btn-primary flex-1 py-2 text-xs"
+                className="vault-btn vault-btn-ink w-full py-2.5 text-xs"
               >
                 <MessageSquareText className="w-3.5 h-3.5" />
-                Ask Alumni About This Case
+                Ask Past Leads About This Case
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
-          </div>
+          </section>
         )}
       </div>
 
-      {/* Add Decision / Post-Mortem Native Modal Dialog */}
+      {/* Add Decision Modal */}
       <ModalDialog
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}
-        title="Log New Decision or Post-Mortem"
-        subtitle="Adds a causal node to the Decision-Graph and immediately indexes it into Ask the Alumni"
+        title="Log New Past Decision or Post-Mortem"
+        subtitle="Adds a causal node to the timeline and indexes it into Ask Past Leads"
       >
         <form onSubmit={handleCreateNode} className="space-y-3.5 text-sm">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-mono-tech text-[11px] uppercase mb-1">
-                Initiative / Decision Title *
-              </label>
+              <label className="block text-xs font-medium mb-1">Initiative Title *</label>
               <input
                 type="text"
                 required
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder="e.g., Campus Shuttle Tie-Up for Night Hackathon"
-                className="w-full px-3 py-2 rounded-lg border text-sm"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                }}
+                className="vault-input w-full px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block font-mono-tech text-[11px] uppercase mb-1">
-                Quarter &amp; Year
-              </label>
+              <label className="block text-xs font-medium mb-1">Quarter &amp; Year</label>
               <input
                 type="text"
                 value={newQuarter}
                 onChange={(e) => setNewQuarter(e.target.value)}
-                placeholder="Q2 2026"
-                className="w-full px-3 py-2 rounded-lg border text-sm font-mono-tech"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                }}
+                className="vault-input w-full px-3 py-2 text-sm font-mono-tech"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block font-mono-tech text-[11px] uppercase mb-1">
-                Category
-              </label>
+              <label className="block text-xs font-medium mb-1">Category</label>
               <select
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value as NodeCategory)}
-                className="w-full px-3 py-2 rounded-lg border text-sm"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                }}
+                className="vault-input w-full px-3 py-2 text-sm"
               >
                 <option value="sponsorship">Sponsorships</option>
                 <option value="tech">Tech &amp; Infra</option>
@@ -793,40 +751,28 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
               </select>
             </div>
             <div>
-              <label className="block font-mono-tech text-[11px] uppercase mb-1">
-                Outcome
-              </label>
+              <label className="block text-xs font-medium mb-1">Outcome</label>
               <select
                 value={newOutcome}
                 onChange={(e) => setNewOutcome(e.target.value as NodeOutcome)}
-                className="w-full px-3 py-2 rounded-lg border text-sm"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                }}
+                className="vault-input w-full px-3 py-2 text-sm"
               >
-                <option value="succeeded">Succeeded</option>
+                <option value="succeeded">Worked Well</option>
                 <option value="failed">Failed / Post-Mortem</option>
                 <option value="pivoted">Pivoted</option>
               </select>
             </div>
             <div>
-              <label className="block font-mono-tech text-[11px] uppercase mb-1">
-                Link Parent Node
-              </label>
+              <label className="block text-xs font-medium mb-1">Linked Parent</label>
               <select
                 value={newParentId}
                 onChange={(e) => setNewParentId(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border text-sm"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                }}
+                className="vault-input w-full px-3 py-2 text-sm"
               >
-                <option value="">No parent (root)</option>
+                <option value="">No parent</option>
                 {nodes.map((n) => (
                   <option key={n.id} value={n.id}>
-                    {n.quarter} · {n.title}
+                    {n.quarter} • {n.title}
                   </option>
                 ))}
               </select>
@@ -835,107 +781,68 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block font-mono-tech text-[11px] uppercase mb-1">
-                Lead / Owner
-              </label>
+              <label className="block text-xs font-medium mb-1">Lead / Owner</label>
               <input
                 type="text"
                 value={newOwner}
                 onChange={(e) => setNewOwner(e.target.value)}
-                placeholder="e.g., Priya Verma"
-                className="w-full px-3 py-2 rounded-lg border text-sm"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                }}
+                placeholder="Priya Verma"
+                className="vault-input w-full px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block font-mono-tech text-[11px] uppercase mb-1">
-                Planned Budget
-              </label>
+              <label className="block text-xs font-medium mb-1">Planned Budget</label>
               <input
                 type="text"
                 value={newBudgetPlanned}
                 onChange={(e) => setNewBudgetPlanned(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border text-sm font-mono-tech"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                }}
+                className="vault-input w-full px-3 py-2 text-sm font-mono-tech"
               />
             </div>
             <div>
-              <label className="block font-mono-tech text-[11px] uppercase mb-1">
-                Actual Outcome
-              </label>
+              <label className="block text-xs font-medium mb-1">Actual Outcome</label>
               <input
                 type="text"
                 value={newBudgetActual}
                 onChange={(e) => setNewBudgetActual(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border text-sm font-mono-tech"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                }}
+                className="vault-input w-full px-3 py-2 text-sm font-mono-tech"
               />
             </div>
           </div>
 
           <div>
-            <label className="block font-mono-tech text-[11px] uppercase mb-1">
-              What Was Tried &amp; What Happened
-            </label>
+            <label className="block text-xs font-medium mb-1">What Was Tried</label>
             <textarea
               rows={2}
               value={newTried}
               onChange={(e) => setNewTried(e.target.value)}
-              placeholder="Describe the experiment, vendor, or strategy attempted..."
-              className="w-full px-3 py-2 rounded-lg border text-sm"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-hairline)',
-              }}
+              className="vault-input w-full px-3 py-2 text-sm"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-mono-tech text-[11px] uppercase mb-1">
-                Observed Outcome
-              </label>
+              <label className="block text-xs font-medium mb-1">What Happened</label>
               <textarea
                 rows={2}
                 value={newHappened}
                 onChange={(e) => setNewHappened(e.target.value)}
-                placeholder="Metrics, delays, savings, or incident details..."
-                className="w-full px-3 py-2 rounded-lg border text-sm"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                }}
+                className="vault-input w-full px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block font-mono-tech text-[11px] uppercase mb-1">
-                Root Cause (Why)
-              </label>
+              <label className="block text-xs font-medium mb-1">Why (Root Cause)</label>
               <textarea
                 rows={2}
                 value={newWhy}
                 onChange={(e) => setNewWhy(e.target.value)}
-                placeholder="Why did it succeed or fail?"
-                className="w-full px-3 py-2 rounded-lg border text-sm"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                }}
+                className="vault-input w-full px-3 py-2 text-sm"
               />
             </div>
           </div>
 
           <div>
-            <label className="block font-mono-tech text-[11px] uppercase mb-1">
+            <label className="block text-xs font-medium mb-1">
               Permanent Playbook Rule for Future Batches *
             </label>
             <input
@@ -943,12 +850,8 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
               required
               value={newRule}
               onChange={(e) => setNewRule(e.target.value)}
-              placeholder="e.g., Book campus shuttle 14 days prior with written Warden approval."
-              className="w-full px-3 py-2 rounded-lg border text-sm"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-hairline)',
-              }}
+              placeholder="e.g., Lock campus shuttle 14 days early with Warden sign-off."
+              className="vault-input w-full px-3 py-2 text-sm"
             />
           </div>
 
@@ -960,8 +863,8 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
             >
               Cancel
             </button>
-            <button type="submit" className="vault-btn vault-btn-primary px-4 py-2 text-xs">
-              Save Node to Graph
+            <button type="submit" className="vault-btn vault-btn-terracotta px-4 py-2 text-xs">
+              Save to Timeline
             </button>
           </div>
         </form>

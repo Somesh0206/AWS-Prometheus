@@ -2,10 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   BookMarked,
-  CheckCircle2,
   Copy,
   Database,
   Download,
+  FileText,
   KeyRound,
   Send,
   SlidersHorizontal,
@@ -57,6 +57,7 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
   const [query, setQuery] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [selectedCitation, setSelectedCitation] = useState<RagCitation | null>(null);
+  const [spotlightKey, setSpotlightKey] = useState<number>(0);
   const [corpusModalOpen, setCorpusModalOpen] = useState<boolean>(false);
   const [llmModalOpen, setLlmModalOpen] = useState<boolean>(false);
   const [geminiApiKey, setGeminiApiKey] = useState<string>(() => {
@@ -73,7 +74,7 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
       role: 'assistant',
       timestamp: 'Ready',
       content:
-        '### Ask the Alumni — Strictly Grounded Institutional Co-Pilot\nAsk me anything about past fests, sponsorship metrics, vendor contacts, cloud outages, or credential handovers. Every claim is cited directly to verified club records—including any new dossiers or post-mortems you publish.',
+        '### Ask Past Leads — Strictly Grounded Institutional Co-Pilot\nAsk me anything about past fests, sponsorship metrics, sound vendors, cloud outages, or shared logins. Every **Bedrock-synthesized answer** is highlighted with **amber citation pills** so you can verify the exact raw senior record on the right.',
       citations: [],
     },
   ]);
@@ -88,6 +89,11 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isLoading]);
+
+  const selectCitationWithPulse = (citation: RagCitation) => {
+    setSelectedCitation(citation);
+    setSpotlightKey((k) => k + 1);
+  };
 
   const executeQuery = async (promptText: string) => {
     const trimmed = promptText.trim();
@@ -107,8 +113,7 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
     setQuery('');
     setIsLoading(true);
 
-    // Subtle retrieval latency for realistic telemetry UX
-    await new Promise((r) => window.setTimeout(r, 260));
+    await new Promise((r) => window.setTimeout(r, 320));
 
     const result = await generateAlumniRagAnswer({
       query: trimmed,
@@ -137,12 +142,11 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
 
     setMessages((prev) => [...prev, assistantMsg]);
     if (result.citations[0]) {
-      setSelectedCitation(result.citations[0]);
+      selectCitationWithPulse(result.citations[0]);
     }
     setIsLoading(false);
   };
 
-  // Auto-run cross-module prompt (e.g. from Decision-Graph "Ask Alumni About This Case")
   useEffect(() => {
     if (pendingPrompt) {
       executeQuery(pendingPrompt);
@@ -156,13 +160,13 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
     try {
       if (geminiApiKey.trim()) {
         localStorage.setItem('hv_gemini_key', geminiApiKey.trim());
-        onNotify('Saved Gemini API key locally for live RAG synthesis.');
+        onNotify('Saved API key locally for live synthesis.');
       } else {
         localStorage.removeItem('hv_gemini_key');
-        onNotify('Cleared API key — using built-in zero-key Vault RAG engine.');
+        onNotify('Cleared API key — using built-in Vault RAG engine.');
       }
     } catch {
-      onNotify('Could not persist key in localStorage.');
+      onNotify('Could not persist preference.');
     }
     setLlmModalOpen(false);
   };
@@ -170,7 +174,7 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
   const handleCopyMessage = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      onNotify('Copied grounded alumni briefing to clipboard.');
+      onNotify('Copied grounded alumni answer to clipboard.');
     } catch {
       onNotify('Clipboard access blocked.');
     }
@@ -185,19 +189,16 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `alumni-rag-brief-${Date.now()}.md`;
+    a.download = `alumni-advice-${Date.now()}.md`;
     a.click();
     URL.revokeObjectURL(url);
-    onNotify('Exported grounded playbook note (.md).');
+    onNotify('Saved playbook note (.md).');
   };
 
-  const renderMarkdownBlock = (
-    text: string,
-    citations: RagCitation[] = []
-  ) => {
+  const renderMarkdownBlock = (text: string, citations: RagCitation[] = []) => {
     const lines = text.split('\n');
     return (
-      <div className="space-y-2 text-sm leading-relaxed">
+      <div className="space-y-2 text-[14px] leading-relaxed">
         {lines.map((line, idx) => {
           if (!line.trim()) return <div key={idx} className="h-1" />;
           if (line.startsWith('### ')) {
@@ -212,7 +213,6 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
           const isBullet = line.startsWith('- ') || /^\d+\.\s/.test(line);
           const clean = isQuote ? line.slice(2) : line;
 
-          // Inline bold, code, and clickable [n] citation pills
           const parts = clean.split(/(\[\d+\]|\*\*[^*]+\*\*|`[^`]+`)/g);
           const rendered = parts.map((part, pIdx) => {
             const citeMatch = part.match(/^\[(\d+)\]$/);
@@ -223,14 +223,9 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
                 <button
                   key={pIdx}
                   type="button"
-                  onClick={() => found && setSelectedCitation(found)}
+                  onClick={() => found && selectCitationWithPulse(found)}
                   title={found ? `Inspect source: ${found.sourceTitle}` : 'Source'}
-                  className="inline-flex items-center justify-center font-mono-tech text-[10px] font-bold px-1.5 py-0.5 mx-0.5 rounded cursor-pointer align-baseline transition-transform hover:scale-105"
-                  style={{
-                    backgroundColor: 'var(--accent-cobalt-soft)',
-                    color: 'var(--accent-cobalt)',
-                    border: '1px solid var(--accent-cobalt)',
-                  }}
+                  className="ai-citation-pill text-[10px] px-1.5 py-0.5 mx-0.5 align-baseline"
                 >
                   [{num}]
                 </button>
@@ -257,10 +252,10 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
             return (
               <div
                 key={idx}
-                className="pl-3.5 py-0.5 border-l-2 text-xs sm:text-sm"
+                className="pl-3.5 py-1 border-l-2 rounded-r-lg text-xs sm:text-sm"
                 style={{
-                  borderLeftColor: 'var(--accent-cobalt)',
-                  backgroundColor: 'var(--bg-canvas)',
+                  borderLeftColor: 'var(--accent-secondary)',
+                  backgroundColor: 'var(--bg-warm-card)',
                 }}
               >
                 {rendered}
@@ -279,40 +274,37 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Header & Grounding Controls */}
-      <div className="vault-card-strong p-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b" style={{ borderColor: 'var(--border-hairline)' }}>
+    <div className="space-y-6 animate-page-reveal">
+      {/* Header Card */}
+      <section className="vault-card p-6 animate-stagger-1">
+        <div
+          className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span
-                className="stamp-badge"
-                style={{
-                  color: 'var(--accent-emerald)',
-                  backgroundColor: 'var(--accent-emerald-soft)',
-                }}
-              >
-                <CheckCircle2 className="w-3 h-3" />
-                ZERO-HALLUCINATION RAG · {liveCorpus.length} CHUNKS INDEXED
+            <div className="flex flex-wrap items-center gap-2 mb-1.5 text-xs">
+              <span className="ai-citation-pill px-3 py-1 text-[11px]">
+                <Sparkles className="w-3.5 h-3.5" />
+                Amber = AWS Bedrock AI Provenance • {liveCorpus.length} Verified Chunks
               </span>
               {geminiApiKey.trim() && (
                 <span
-                  className="stamp-badge"
+                  className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
                   style={{
-                    color: 'var(--accent-cobalt)',
-                    backgroundColor: 'var(--accent-cobalt-soft)',
+                    backgroundColor: 'var(--accent-emerald-soft)',
+                    color: 'var(--accent-emerald)',
                   }}
                 >
-                  LIVE GEMINI CONNECTED
+                  Live Synthesis Connected
                 </span>
               )}
             </div>
-            <h2 className="font-editorial text-2xl sm:text-3xl font-semibold">
-              “Ask the Alumni” RAG Co-Pilot
-            </h2>
-            <p className="text-sm mt-1" style={{ color: 'var(--ink-secondary)' }}>
-              Query the Vault in plain English—strictly grounded in verified senior dossiers,
-              post-mortems, budgets, and access records with clickable citations.
+            <h1 className="font-editorial text-3xl font-bold tracking-tight">
+              Ask Past Leads
+            </h1>
+            <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
+              Query verified alumni playbooks in plain English—strictly grounded in club records
+              with clickable amber source citations.
             </p>
           </div>
 
@@ -323,7 +315,7 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
               className="vault-btn vault-btn-ghost px-3 py-2 text-xs"
             >
               <Database className="w-3.5 h-3.5" />
-              Inspect Index ({liveCorpus.length})
+              Index ({liveCorpus.length})
             </button>
             <button
               type="button"
@@ -331,14 +323,14 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
               className="vault-btn vault-btn-ghost px-3 py-2 text-xs"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              LLM Mode
+              Engine Mode
             </button>
             <button
               type="button"
               onClick={() => {
                 setMessages((prev) => [prev[0]]);
                 setSelectedCitation(null);
-                onNotify('Cleared co-pilot conversation.');
+                onNotify('Cleared conversation thread.');
               }}
               className="vault-btn vault-btn-ghost px-3 py-2 text-xs"
             >
@@ -348,32 +340,32 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
           </div>
         </div>
 
-        {/* Scope Selector + Suggested Prompts */}
+        {/* Scope & Suggested Prompts */}
         <div className="pt-4 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono-tech text-[11px] uppercase" style={{ color: 'var(--ink-muted)' }}>
+            <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
               Grounding Scope:
             </span>
             {(
               [
                 ['all', 'All Verified Records'],
-                ['dossiers', 'Exit Dossiers'],
-                ['decisions', 'Decision-Graph'],
-                ['credentials', 'Credential Vault'],
+                ['dossiers', 'Exit Playbooks'],
+                ['decisions', 'Past Decisions'],
+                ['credentials', 'Shared Accounts'],
               ] as const
             ).map(([val, label]) => (
               <button
                 key={val}
                 type="button"
                 onClick={() => setScope(val)}
-                className="px-2.5 py-1 rounded-md text-xs font-medium border cursor-pointer"
+                className="px-3 py-1 rounded-full text-xs font-medium border cursor-pointer transition-colors"
                 style={{
                   backgroundColor:
-                    scope === val ? 'var(--ink-primary)' : 'var(--bg-canvas)',
+                    scope === val ? 'var(--espresso)' : 'var(--bg-warm-card)',
                   color:
-                    scope === val ? 'var(--bg-surface)' : 'var(--ink-secondary)',
+                    scope === val ? 'var(--bg-surface)' : 'var(--text-secondary)',
                   borderColor:
-                    scope === val ? 'var(--ink-primary)' : 'var(--border-hairline)',
+                    scope === val ? 'var(--espresso)' : 'var(--border-subtle)',
                 }}
               >
                 {label}
@@ -387,62 +379,62 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
                 key={i}
                 type="button"
                 onClick={() => executeQuery(sp)}
-                className="text-left text-xs px-3 py-2 rounded-lg border cursor-pointer transition-colors hover:opacity-85"
+                className="text-left text-xs px-3.5 py-2 rounded-full border cursor-pointer transition-all hover:-translate-y-0.5"
                 style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--ink-primary)',
+                  backgroundColor: 'var(--bg-warm-card)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-primary)',
                 }}
               >
-                <Sparkles className="w-3 h-3 inline mr-1.5" style={{ color: 'var(--accent-vermilion)' }} />
+                <Sparkles
+                  className="w-3 h-3 inline mr-1.5"
+                  style={{ color: 'var(--accent-secondary)' }}
+                />
                 {sp}
               </button>
             ))}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Main Split: Grounded Chat (Left) + Source Verification Inspector (Right) */}
+      {/* Split Workspace: Grounded Chat (Left) + Raw Senior Source Verification (Right) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        <div className="xl:col-span-8 vault-card flex flex-col overflow-hidden min-h-[520px]">
-          <div className="flex-1 p-4 space-y-4 overflow-y-auto max-h-[470px]">
+        <section className="xl:col-span-8 vault-card flex flex-col overflow-hidden min-h-[520px] animate-stagger-2">
+          <div className="flex-1 p-5 space-y-4 overflow-y-auto max-h-[470px]">
             {messages.map((msg) => (
               <div
                 key={msg.id}
                 className={`flex flex-col ${
                   msg.role === 'user' ? 'items-end' : 'items-start'
-                }`}
+                } animate-extract-pop`}
               >
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="font-mono-tech text-[10px] uppercase" style={{ color: 'var(--ink-muted)' }}>
-                    {msg.role === 'user' ? 'Incoming Junior' : 'Alumni RAG Engine'} · {msg.timestamp}
+                <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                  <span className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                    {msg.role === 'user' ? 'Incoming Junior' : 'Bedrock Alumni Co-Pilot'} •{' '}
+                    {msg.timestamp}
                   </span>
                   {msg.retrievalMeta && (
-                    <span
-                      className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded"
-                      style={{
-                        backgroundColor: 'var(--accent-emerald-soft)',
-                        color: 'var(--accent-emerald)',
-                      }}
-                    >
-                      {msg.retrievalMeta.chunksScanned} chunks · {msg.retrievalMeta.topScore}% match
+                    <span className="ai-citation-pill text-[10px] px-2.5 py-0.5">
+                      <Sparkles className="w-3 h-3" />
+                      {msg.retrievalMeta.chunksScanned} records scanned •{' '}
+                      {msg.retrievalMeta.topScore}% match
                     </span>
                   )}
                 </div>
 
                 <div
-                  className="max-w-[94%] rounded-xl px-4 py-3.5 border"
+                  className="max-w-[95%] rounded-2xl px-4 py-3.5 border"
                   style={
                     msg.role === 'user'
                       ? {
-                          backgroundColor: 'var(--ink-primary)',
+                          backgroundColor: 'var(--espresso)',
                           color: 'var(--bg-surface)',
-                          borderColor: 'var(--ink-primary)',
+                          borderColor: 'var(--espresso)',
                         }
                       : {
                           backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--ink-primary)',
-                          borderColor: 'var(--border-hairline)',
+                          color: 'var(--text-primary)',
+                          borderColor: 'var(--border-subtle)',
                         }
                   }
                 >
@@ -450,16 +442,26 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
                     <p className="text-sm">{msg.content}</p>
                   ) : (
                     <>
+                      {msg.citations && msg.citations.length > 0 && (
+                        <div className="ai-provenance-box px-3 py-1.5 mb-3 text-[11px] font-semibold flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5" />
+                          AWS Bedrock Synthesized Answer • Grounded in {msg.citations.length}{' '}
+                          Verified Club Records
+                        </div>
+                      )}
+
                       {renderMarkdownBlock(msg.content, msg.citations)}
 
-                      {/* Citation Chips & Actions */}
                       {msg.citations && msg.citations.length > 0 && (
                         <div
-                          className="mt-4 pt-3 border-t space-y-2"
-                          style={{ borderColor: 'var(--border-hairline)' }}
+                          className="mt-4 pt-3 border-t space-y-2.5"
+                          style={{ borderColor: 'var(--border-subtle)' }}
                         >
-                          <div className="font-mono-tech text-[10px] uppercase font-bold" style={{ color: 'var(--ink-muted)' }}>
-                            Verified Source Citations (click to inspect):
+                          <div
+                            className="text-[11px] font-semibold"
+                            style={{ color: 'var(--accent-amber-ink)' }}
+                          >
+                            Verified Source Citations (click any pill to inspect raw senior record):
                           </div>
                           <div className="flex flex-wrap gap-1.5">
                             {msg.citations.map((c) => {
@@ -470,17 +472,10 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
                                 <button
                                   key={`${msg.id}-${c.index}`}
                                   type="button"
-                                  onClick={() => setSelectedCitation(c)}
-                                  className="text-left text-[11px] font-mono-tech px-2.5 py-1 rounded-md border cursor-pointer transition-colors"
-                                  style={{
-                                    backgroundColor: active
-                                      ? 'var(--accent-cobalt)'
-                                      : 'var(--bg-canvas)',
-                                    color: active ? '#ffffff' : 'var(--ink-primary)',
-                                    borderColor: active
-                                      ? 'var(--accent-cobalt)'
-                                      : 'var(--border-hairline)',
-                                  }}
+                                  onClick={() => selectCitationWithPulse(c)}
+                                  className={`ai-citation-pill text-[11px] px-2.5 py-1 ${
+                                    active ? 'ai-citation-pill-active' : ''
+                                  }`}
                                 >
                                   [{c.index}] {c.sourceTitle}
                                 </button>
@@ -514,9 +509,9 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
             ))}
 
             {isLoading && (
-              <div className="flex items-center gap-2 font-mono-tech text-xs" style={{ color: 'var(--accent-cobalt)' }}>
-                <Sparkles className="w-4 h-4 animate-spin" />
-                Retrieving grounded chunks from {liveCorpus.length} verified records…
+              <div className="ai-provenance-box animate-amber-shimmer inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold">
+                <Sparkles className="w-3.5 h-3.5 animate-spin" />
+                Retrieving &amp; verifying across {liveCorpus.length} senior records…
               </div>
             )}
             <div ref={endRef} />
@@ -527,97 +522,111 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
               e.preventDefault();
               executeQuery(query);
             }}
-            className="p-3 border-t flex items-center gap-2"
+            className="p-3.5 border-t flex items-center gap-2"
             style={{
-              borderColor: 'var(--border-hairline)',
-              backgroundColor: 'var(--bg-subtle)',
+              borderColor: 'var(--border-subtle)',
+              backgroundColor: 'var(--bg-warm-card)',
             }}
           >
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Ask anything grounded in past club dossiers, budgets, or post-mortems..."
-              className="flex-1 px-3.5 py-2.5 rounded-lg border text-sm"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--ink-primary)',
-              }}
+              placeholder="Ask anything grounded in past club playbooks, budgets, or vendors..."
+              className="vault-input flex-1 px-4 py-2.5 text-sm"
             />
+            {/* Single Primary Terracotta CTA on Ask Past Leads page */}
             <button
               type="submit"
               disabled={!query.trim() || isLoading}
-              className="vault-btn vault-btn-primary px-4 py-2.5 text-sm"
+              className="vault-btn vault-btn-terracotta px-5 py-2.5 text-sm"
             >
               <Send className="w-4 h-4" />
               Ask
             </button>
           </form>
-        </div>
+        </section>
 
-        {/* Right: Source Verification Inspector */}
-        <div className="xl:col-span-4 vault-card-strong flex flex-col overflow-hidden">
+        {/* Right: Raw Senior Document Source Verification Inspector */}
+        <section
+          key={spotlightKey}
+          className={`xl:col-span-4 vault-card flex flex-col overflow-hidden animate-stagger-3 ${
+            selectedCitation ? 'animate-spotlight' : ''
+          }`}
+        >
           <div
-            className="px-4 py-3 border-b flex items-center justify-between"
+            className="px-5 py-3.5 border-b flex items-center justify-between"
             style={{
-              borderColor: 'var(--border-hairline)',
-              backgroundColor: 'var(--bg-subtle)',
+              borderColor: 'var(--border-subtle)',
+              backgroundColor: 'var(--bg-warm-card)',
             }}
           >
-            <span className="font-mono-tech text-xs font-bold uppercase flex items-center gap-1.5">
-              <BookMarked className="w-4 h-4" style={{ color: 'var(--accent-cobalt)' }} />
-              SOURCE VERIFICATION INSPECTOR
+            <span className="text-xs font-semibold flex items-center gap-2">
+              <BookMarked className="w-4 h-4" style={{ color: 'var(--accent-amber-ink)' }} />
+              Raw Source Verification
+            </span>
+            <span className="font-mono-tech text-[10px]" style={{ color: 'var(--text-muted)' }}>
+              UNEDITED RECORD
             </span>
           </div>
 
-          <div className="p-4 flex-1">
+          <div className="p-5 flex-1">
             {!selectedCitation ? (
               <div className="h-full flex flex-col items-center justify-center text-center py-12 px-4">
-                <BookMarked className="w-9 h-9 mb-3" style={{ color: 'var(--ink-muted)' }} />
+                <div
+                  className="w-12 h-12 rounded-2xl flex items-center justify-center mb-3"
+                  style={{
+                    backgroundColor: 'var(--accent-tint)',
+                    color: 'var(--accent-amber-ink)',
+                  }}
+                >
+                  <FileText className="w-6 h-6" />
+                </div>
                 <h4 className="font-editorial text-lg font-semibold">
-                  Click Any Citation [1]
+                  Click Any Amber Citation [1]
                 </h4>
-                <p className="text-xs mt-1.5" style={{ color: 'var(--ink-secondary)' }}>
-                  Verify the exact primary dossier, post-mortem, or credential record behind
-                  every AI answer.
+                <p className="text-xs mt-1.5 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                  Instantly compare Bedrock-synthesized advice against the verbatim senior document
+                  stored in the Vault.
                 </p>
               </div>
             ) : (
-              <div className="space-y-4 text-sm">
+              <div className="space-y-4 text-sm animate-extract-pop">
                 <div className="flex items-center justify-between gap-2">
-                  <span
-                    className="stamp-badge"
-                    style={{
-                      color: 'var(--accent-cobalt)',
-                      backgroundColor: 'var(--accent-cobalt-soft)',
-                    }}
-                  >
-                    SOURCE [{selectedCitation.index}] · {selectedCitation.sourceType}
+                  <span className="ai-citation-pill text-[10px] px-2.5 py-1">
+                    SOURCE [{selectedCitation.index}] • {selectedCitation.sourceType.toUpperCase()}
                   </span>
-                  <span className="font-mono-tech text-xs font-bold" style={{ color: 'var(--accent-emerald)' }}>
+                  <span
+                    className="font-mono-tech text-xs font-bold"
+                    style={{ color: 'var(--accent-emerald)' }}
+                  >
                     {selectedCitation.score}% MATCH
                   </span>
                 </div>
 
                 <div>
-                  <h4 className="font-editorial text-lg font-semibold leading-snug">
+                  <h4 className="font-editorial text-lg font-bold leading-snug">
                     {selectedCitation.sourceTitle}
                   </h4>
-                  <p className="font-mono-tech text-[11px] mt-1" style={{ color: 'var(--ink-muted)' }}>
-                    Recorded by {selectedCitation.author} · {selectedCitation.year}
+                  <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
+                    Authored by <strong>{selectedCitation.author}</strong> •{' '}
+                    {selectedCitation.year}
                   </p>
                 </div>
 
+                {/* Pure white raw document card contrasting with Amber AI answers */}
                 <div
-                  className="p-3.5 rounded-xl border text-xs leading-relaxed"
+                  className="p-4 rounded-xl border text-xs leading-relaxed"
                   style={{
-                    backgroundColor: 'var(--bg-canvas)',
-                    borderColor: 'var(--border-hairline)',
+                    backgroundColor: 'var(--bg-warm-card)',
+                    borderColor: 'var(--border-subtle)',
                   }}
                 >
-                  <div className="font-mono-tech text-[10px] uppercase font-bold mb-1.5" style={{ color: 'var(--ink-muted)' }}>
-                    Verbatim Indexed Record
+                  <div
+                    className="font-mono-tech text-[10px] font-bold uppercase mb-1.5"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    Verbatim Senior Record
                   </div>
                   {selectedCitation.snippet}
                 </div>
@@ -633,46 +642,39 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
                         : 'credentials';
                     onJumpToModule(targetTab);
                   }}
-                  className="vault-btn vault-btn-primary w-full py-2 text-xs"
+                  className="vault-btn vault-btn-ink w-full py-2.5 text-xs"
                 >
                   Open Full Record in{' '}
                   {selectedCitation.sourceType === 'dossier'
-                    ? 'Exit Dossiers'
+                    ? 'Exit Interview'
                     : selectedCitation.sourceType === 'decision'
-                    ? 'Decision-Graph'
-                    : 'Credential Vault'}
+                    ? 'Past Decisions'
+                    : 'Shared Accounts'}
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             )}
           </div>
-        </div>
+        </section>
       </div>
 
-      {/* Inspect Indexed Corpus Modal */}
+      {/* Corpus Inspector Modal */}
       <ModalDialog
         open={corpusModalOpen}
         onClose={() => setCorpusModalOpen(false)}
         title={`Indexed Vault Corpus (${liveCorpus.length} Verified Chunks)`}
-        subtitle="Automatically stays in sync whenever you seal a dossier, log a post-mortem, or scan credentials"
+        subtitle="Automatically updates when you seal an Exit Interview, log a Past Decision, or add Shared Accounts"
       >
         <div className="space-y-2.5 text-xs">
           {liveCorpus.map((chunk, idx) => (
-            <div
-              key={`${chunk.sourceId}-${idx}`}
-              className="p-3 rounded-lg border"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-hairline)',
-              }}
-            >
-              <div className="flex items-center justify-between gap-2 font-mono-tech text-[11px] font-bold">
+            <div key={`${chunk.sourceId}-${idx}`} className="vault-subcard p-3.5">
+              <div className="flex items-center justify-between gap-2 font-semibold">
                 <span>{chunk.sourceTitle}</span>
-                <span style={{ color: 'var(--accent-cobalt)' }}>
-                  {chunk.sourceType.toUpperCase()} · {chunk.year}
+                <span className="ai-citation-pill text-[10px] px-2 py-0.5">
+                  {chunk.sourceType.toUpperCase()} • {chunk.year}
                 </span>
               </div>
-              <p className="mt-1 line-clamp-3" style={{ color: 'var(--ink-secondary)' }}>
+              <p className="mt-1.5 line-clamp-3" style={{ color: 'var(--text-secondary)' }}>
                 {chunk.text}
               </p>
             </div>
@@ -680,34 +682,29 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
         </div>
       </ModalDialog>
 
-      {/* Optional Live Gemini API Key Modal */}
+      {/* Engine Settings Modal */}
       <ModalDialog
         open={llmModalOpen}
         onClose={() => setLlmModalOpen(false)}
-        title="Co-Pilot Synthesis Engine Settings"
-        subtitle="Works 100% offline with built-in Vault RAG, or optionally enhance with your own Gemini API key"
+        title="Co-Pilot Synthesis Engine"
+        subtitle="Built-in zero-key Vault RAG works immediately, or optionally attach a live API key"
       >
         <form onSubmit={handleSaveApiKey} className="space-y-4 text-sm">
-          <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-            By default, Handover Vault runs a zero-key client-side BM25 retrieval + deterministic
-            synthesis engine so every feature works instantly with zero external dependencies. If
-            you paste a Gemini API key below, retrieved Vault chunks are sent as strict grounding
-            context to Gemini 2.0 Flash. Stored only in your browser’s localStorage.
+          <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+            Handover Vault runs a zero-key BM25 retrieval + strictly grounded synthesis engine out
+            of the box. You can optionally add a Gemini API key below (stored only in your browser)
+            for live generative rephrasing over the retrieved club chunks.
           </p>
           <div>
-            <label className="block font-mono-tech text-[11px] uppercase mb-1 flex items-center gap-1.5">
-              <KeyRound className="w-3.5 h-3.5" /> Optional Gemini API Key
+            <label className="block text-xs font-medium mb-1 flex items-center gap-1.5">
+              <KeyRound className="w-3.5 h-3.5" /> Optional Live API Key
             </label>
             <input
               type="password"
               value={geminiApiKey}
               onChange={(e) => setGeminiApiKey(e.target.value)}
               placeholder="AIza... (leave empty for built-in zero-key RAG)"
-              className="w-full px-3 py-2 rounded-lg border font-mono-tech text-xs"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-hairline)',
-              }}
+              className="vault-input w-full px-3 py-2 font-mono-tech text-xs"
             />
           </div>
           <div className="flex justify-end gap-2">
@@ -718,7 +715,7 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
             >
               Cancel
             </button>
-            <button type="submit" className="vault-btn vault-btn-primary px-4 py-2 text-xs">
+            <button type="submit" className="vault-btn vault-btn-terracotta px-4 py-2 text-xs">
               Save Preference
             </button>
           </div>

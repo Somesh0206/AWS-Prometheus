@@ -10,11 +10,6 @@ interface ModalDialogProps {
   maxWidthClass?: string;
 }
 
-/**
- * Accessible native <dialog> using `closedby="any"` and `showModal()`
- * with fallback click-outside light-dismiss for Safari/older engines
- * per modern-web-guidance `light-dismiss-a-dialog`.
- */
 export const ModalDialog: React.FC<ModalDialogProps> = ({
   open,
   onClose,
@@ -40,9 +35,7 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    const handleClose = () => {
-      onClose();
-    };
+    const handleClose = () => onClose();
 
     const handleBackdropClick = (event: MouseEvent) => {
       if ('closedBy' in HTMLDialogElement.prototype) return;
@@ -75,23 +68,24 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
     >
       <div className="flex flex-col max-h-[88vh]">
         <div
-          className="flex items-start justify-between gap-4 px-5 py-4 border-b"
+          className="flex items-start justify-between gap-4 px-6 py-4 border-b"
           style={{
-            borderColor: 'var(--border-hairline)',
-            backgroundColor: 'var(--bg-subtle)',
+            borderColor: 'var(--border-subtle)',
+            backgroundColor: 'var(--bg-warm-card)',
           }}
         >
           <div>
             <h2
               id="vault-dialog-title"
               className="font-editorial text-xl font-semibold leading-tight"
+              style={{ color: 'var(--text-primary)' }}
             >
               {title}
             </h2>
             {subtitle && (
               <p
-                className="text-xs mt-1 font-mono-tech"
-                style={{ color: 'var(--ink-secondary)' }}
+                className="text-xs mt-1"
+                style={{ color: 'var(--text-secondary)' }}
               >
                 {subtitle}
               </p>
@@ -101,12 +95,12 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
             type="button"
             onClick={() => dialogRef.current?.close()}
             aria-label="Close dialog"
-            className="vault-btn vault-btn-ghost p-1.5"
+            className="vault-btn vault-btn-ghost p-1.5 rounded-lg"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-5 overflow-y-auto">{children}</div>
+        <div className="p-6 overflow-y-auto">{children}</div>
       </div>
     </dialog>
   );

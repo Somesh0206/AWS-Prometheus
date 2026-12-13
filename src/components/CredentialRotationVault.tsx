@@ -54,6 +54,8 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
   const [findings, setFindings] = useState<SecretFinding[]>(() =>
     scanArtifactForSecrets(SAMPLE_SCAN_ARTIFACTS[0].content)
   );
+  const [isScanningAnim, setIsScanningAnim] = useState<boolean>(false);
+  const [justRotatedId, setJustRotatedId] = useState<string | null>(null);
   const [revealSecrets, setRevealSecrets] = useState<boolean>(false);
   const [platformFilter, setPlatformFilter] = useState<'all' | AssetPlatform>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | AssetStatus>('all');
@@ -62,7 +64,6 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
   const [editingOwnerId, setEditingOwnerId] = useState<string | null>(null);
   const [editingOwnerValue, setEditingOwnerValue] = useState<string>('');
 
-  // Custom asset form
   const [assetName, setAssetName] = useState('');
   const [assetPlatform, setAssetPlatform] = useState<AssetPlatform>('GitHub Org');
   const [assetCurrentOwner, setAssetCurrentOwner] = useState('');
@@ -93,17 +94,21 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
   const handleRunScan = (textOverride?: string, nameOverride?: string) => {
     const targetText = textOverride ?? scanText;
     const targetName = nameOverride ?? scanFilename;
-    const results = scanArtifactForSecrets(targetText);
-    setFindings(results);
-    if (results.length === 0) {
-      onNotify(`Scan complete on ${targetName}: zero exposed secrets or personal emails found!`);
-    } else {
-      onNotify(
-        `Scanned ${targetName}: detected ${results.length} exposed secret / ownership risk${
-          results.length > 1 ? 's' : ''
-        }.`
-      );
-    }
+    setIsScanningAnim(true);
+    window.setTimeout(() => {
+      const results = scanArtifactForSecrets(targetText);
+      setFindings(results);
+      setIsScanningAnim(false);
+      if (results.length === 0) {
+        onNotify(`Clean scan on ${targetName}: zero exposed secrets or personal emails.`);
+      } else {
+        onNotify(
+          `Scanned ${targetName}: flagged ${results.length} exposed secret / personal email risk${
+            results.length > 1 ? 's' : ''
+          }.`
+        );
+      }
+    }, 680);
   };
 
   const handleFileUpload = (file: File | undefined) => {
@@ -121,7 +126,7 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
   const handlePushFindingsToChecklist = (subset?: SecretFinding[]) => {
     const list = (subset ?? findings).filter((f) => !f.addedToChecklist);
     if (list.length === 0) {
-      onNotify('All detected findings are already in your Ownership Transfer Checklist.');
+      onNotify('All detected findings are already queued in Shared Accounts.');
       return;
     }
 
@@ -129,14 +134,14 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
       id: `cred-scan-${Date.now()}-${idx}`,
       name: `${f.type} (${f.redactedValue})`,
       platform: f.recommendedPlatform,
-      currentOwner: `Detected in ${scanFilename} (Line ${f.lineNumber})`,
+      currentOwner: `Found in ${scanFilename} (Line ${f.lineNumber})`,
       incomingOwner: 'Incoming 2026 Council Lead',
       riskLevel: f.severity,
       status: 'exposed',
       findingNote: `Auto-detected on line ${f.lineNumber} of ${scanFilename}: ${f.recommendation}`,
       rotationSteps: [
         f.recommendation,
-        `Scrub secret from ${scanFilename} and git history if committed`,
+        `Remove secret from ${scanFilename} and git history if committed`,
         'Verify incoming lead has role-based access with 2FA enabled',
       ],
       lastUpdated: new Date().toISOString().slice(0, 10),
@@ -148,7 +153,7 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
       prev.map((f) => (addedIds.has(f.id) ? { ...f, addedToChecklist: true } : f))
     );
     onNotify(
-      `Generated ${created.length} ownership transfer task${created.length > 1 ? 's' : ''} in checklist.`
+      `Added ${created.length} ownership transfer task${created.length > 1 ? 's' : ''} to checklist.`
     );
   };
 
@@ -164,11 +169,11 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
       riskLevel: assetRisk,
       status: 'pending',
       findingNote:
-        assetNote.trim() || 'Added manually to club handover rotation checklist.',
+        assetNote.trim() || 'Added to club handover rotation checklist.',
       rotationSteps: [
-        `Invite ${assetIncomingOwner.trim() || 'incoming lead'} as Admin/Owner on ${assetPlatform}`,
-        'Rotate API tokens / password and bind 2FA to shared club vault',
-        'Revoke outgoing senior administrative privileges',
+        `Invite ${assetIncomingOwner.trim() || 'incoming lead'} as Owner on ${assetPlatform}`,
+        'Rotate password / API keys and store 2FA codes in shared club vault',
+        'Remove outgoing senior administrative privileges',
       ],
       lastUpdated: new Date().toISOString().slice(0, 10),
     };
@@ -178,12 +183,12 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
     setAssetCurrentOwner('');
     setAssetIncomingOwner('');
     setAssetNote('');
-    onNotify(`Added "${created.name}" to Ownership Transfer Checklist.`);
+    onNotify(`Added "${created.name}" to Shared Accounts.`);
   };
 
   const handleExportAudit = () => {
     const lines = [
-      `# Handover Vault — Credential & Access Rotation Audit`,
+      `# Handover Vault — Shared Accounts & Rotation Audit`,
       `**Generated:** ${new Date().toISOString().slice(0, 10)} | **Rotated:** ${stats.rotated}/${credentials.length} (${stats.pct}%)`,
       ``,
       ...credentials.map(
@@ -198,28 +203,26 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `handover-credential-audit-${new Date().toISOString().slice(0, 10)}.md`;
+    a.download = `shared-accounts-audit-${new Date().toISOString().slice(0, 10)}.md`;
     a.click();
     URL.revokeObjectURL(url);
-    onNotify('Downloaded Credential Rotation Audit Report (.md).');
+    onNotify('Downloaded Shared Accounts Audit Report (.md).');
   };
 
-  const buildTransferScript = (asset: CredentialAsset) => {
-    return [
+  const buildTransferScript = (asset: CredentialAsset) =>
+    [
       `Subject: [Action Required] Handover Vault Transfer — ${asset.name}`,
       ``,
       `Hi ${asset.currentOwner} & ${asset.incomingOwner},`,
       ``,
-      `This is an automated ownership transfer checklist generated by Handover Vault for **${asset.name}** (${asset.platform}).`,
-      ``,
+      `Automated ownership transfer checklist for **${asset.name}** (${asset.platform}):`,
       `Finding: ${asset.findingNote}`,
       ``,
-      `Required Steps:`,
+      `Steps:`,
       ...asset.rotationSteps.map((s, idx) => `${idx + 1}. ${s}`),
       ``,
-      `Once completed, click "1-Click Rotate & Verify" in Handover Vault to stamp the audit hash.`,
+      `Once done, click "1-Click Rotate & Verify" in Handover Vault to stamp the audit hash.`,
     ].join('\n');
-  };
 
   const copyTransferScript = async (asset: CredentialAsset) => {
     try {
@@ -231,41 +234,47 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header & Security Health Strip */}
-      <div className="vault-card-strong p-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b" style={{ borderColor: 'var(--border-hairline)' }}>
+    <div className="space-y-6 animate-page-reveal">
+      {/* Header Summary Card */}
+      <section className="vault-card p-6 animate-stagger-1">
+        <div
+          className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
           <div>
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex flex-wrap items-center gap-2 mb-1.5 text-xs">
               <span
-                className="stamp-badge"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold"
                 style={{
-                  color: stats.exposed > 0 ? 'var(--accent-vermilion)' : 'var(--accent-emerald)',
                   backgroundColor:
                     stats.exposed > 0
-                      ? 'var(--accent-vermilion-soft)'
+                      ? 'var(--accent-rose-soft)'
                       : 'var(--accent-emerald-soft)',
+                  color:
+                    stats.exposed > 0
+                      ? 'var(--accent-rose)'
+                      : 'var(--accent-emerald)',
                 }}
               >
                 {stats.exposed > 0 ? (
-                  <AlertOctagon className="w-3 h-3" />
+                  <AlertOctagon className="w-3.5 h-3.5" />
                 ) : (
-                  <ShieldCheck className="w-3 h-3" />
+                  <ShieldCheck className="w-3.5 h-3.5" />
                 )}
                 {stats.exposed > 0
-                  ? `${stats.exposed} EXPOSED SECRET ALERTS`
-                  : 'ALL EXPOSURES CLEARED'}
+                  ? `${stats.exposed} Exposed Secret Alerts`
+                  : 'All Accounts Safe'}
               </span>
-              <span className="font-mono-tech text-xs" style={{ color: 'var(--ink-muted)' }}>
-                {stats.rotated}/{credentials.length} ASSETS ROTATED ({stats.pct}%)
+              <span style={{ color: 'var(--text-muted)' }}>
+                {stats.rotated} of {credentials.length} verified ({stats.pct}%)
               </span>
             </div>
-            <h2 className="font-editorial text-2xl sm:text-3xl font-semibold">
-              Automated Credential &amp; Access Rotation Vault
-            </h2>
-            <p className="text-sm mt-1" style={{ color: 'var(--ink-secondary)' }}>
-              Scan chaotic handover docs, `.env` dumps, and repo READMEs for leaked API keys or
-              personal Gmail ownership—and generate a 1-click transfer checklist.
+            <h1 className="font-editorial text-3xl font-bold tracking-tight">
+              Shared Accounts &amp; Logins
+            </h1>
+            <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
+              Scan handover docs and `.env` files for leaked keys or personal emails, then rotate
+              GitHub, AWS, Instagram &amp; Canva ownership in 1 click.
             </p>
           </div>
 
@@ -276,12 +285,12 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
               className="vault-btn vault-btn-ghost px-3.5 py-2 text-xs"
             >
               <Plus className="w-4 h-4" />
-              Add Club Asset
+              Add Account
             </button>
             <button
               type="button"
               onClick={handleExportAudit}
-              className="vault-btn vault-btn-primary px-3.5 py-2 text-xs"
+              className="vault-btn vault-btn-ink px-3.5 py-2 text-xs"
             >
               <Download className="w-4 h-4" />
               Export Audit (.MD)
@@ -289,46 +298,45 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
           </div>
         </div>
 
-        {/* Progress Meter */}
         <div className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="p-3 rounded-lg border" style={{ backgroundColor: 'var(--accent-vermilion-soft)', borderColor: 'var(--accent-vermilion)' }}>
-            <div className="font-mono-tech text-[10px] uppercase font-bold" style={{ color: 'var(--accent-vermilion)' }}>
-              Exposed / Critical
+          <div className="vault-subcard p-3.5">
+            <div className="text-xs font-medium" style={{ color: 'var(--accent-rose)' }}>
+              Exposed Secrets
             </div>
             <div className="font-editorial text-2xl font-bold mt-0.5">{stats.exposed}</div>
           </div>
-          <div className="p-3 rounded-lg border" style={{ backgroundColor: 'var(--accent-amber-soft)', borderColor: 'var(--accent-amber)' }}>
-            <div className="font-mono-tech text-[10px] uppercase font-bold" style={{ color: 'var(--accent-amber)' }}>
+          <div className="vault-subcard p-3.5">
+            <div className="text-xs font-medium" style={{ color: 'var(--accent-amber-ink)' }}>
               Pending Transfer
             </div>
             <div className="font-editorial text-2xl font-bold mt-0.5">{stats.pending}</div>
           </div>
-          <div className="p-3 rounded-lg border" style={{ backgroundColor: 'var(--accent-emerald-soft)', borderColor: 'var(--accent-emerald)' }}>
-            <div className="font-mono-tech text-[10px] uppercase font-bold" style={{ color: 'var(--accent-emerald)' }}>
-              Rotated &amp; Verified
+          <div className="vault-subcard p-3.5">
+            <div className="text-xs font-medium" style={{ color: 'var(--accent-emerald)' }}>
+              Rotated &amp; Safe
             </div>
             <div className="font-editorial text-2xl font-bold mt-0.5">{stats.rotated}</div>
           </div>
-          <div className="p-3 rounded-lg border" style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-hairline)' }}>
-            <div className="font-mono-tech text-[10px] uppercase font-bold" style={{ color: 'var(--ink-muted)' }}>
-              Rotation Coverage
+          <div className="vault-subcard p-3.5">
+            <div className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+              Handover Coverage
             </div>
             <div className="font-editorial text-2xl font-bold mt-0.5">{stats.pct}%</div>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Live Secret & Personal Email Scanner */}
+      {/* Live Secret Scanner with Laser Sweep Animation */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        <div className="xl:col-span-6 vault-card p-5 space-y-4">
+        <section className="xl:col-span-6 vault-card p-6 space-y-4 animate-stagger-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-editorial text-xl font-semibold flex items-center gap-2">
-                <FileSearch className="w-5 h-5" style={{ color: 'var(--accent-vermilion)' }} />
+              <h2 className="font-editorial text-xl font-semibold flex items-center gap-2">
+                <FileSearch className="w-5 h-5" style={{ color: 'var(--accent-primary)' }} />
                 Artifact Secret Scanner
-              </h3>
-              <p className="text-xs mt-0.5" style={{ color: 'var(--ink-secondary)' }}>
-                Runs 100% locally in-browser—no leaked keys ever leave your device.
+              </h2>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                Runs locally in your browser—leaked keys never leave your device.
               </p>
             </div>
             <input
@@ -344,11 +352,10 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
               className="vault-btn vault-btn-ghost px-3 py-1.5 text-xs"
             >
               <Upload className="w-3.5 h-3.5" />
-              Upload Doc / .env
+              Upload File
             </button>
           </div>
 
-          {/* Sample Artifact Loaders */}
           <div className="flex flex-wrap gap-1.5">
             {SAMPLE_SCAN_ARTIFACTS.map((sample) => (
               <button
@@ -359,20 +366,20 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
                   setScanText(sample.content);
                   handleRunScan(sample.content, sample.filename);
                 }}
-                className="px-2.5 py-1.5 rounded-md text-xs font-mono-tech border cursor-pointer transition-colors"
+                className="px-3 py-1.5 rounded-full text-xs font-mono-tech border cursor-pointer transition-colors"
                 style={{
                   backgroundColor:
                     scanFilename === sample.filename
-                      ? 'var(--ink-primary)'
-                      : 'var(--bg-canvas)',
+                      ? 'var(--espresso)'
+                      : 'var(--bg-warm-card)',
                   color:
                     scanFilename === sample.filename
                       ? 'var(--bg-surface)'
-                      : 'var(--ink-secondary)',
+                      : 'var(--text-secondary)',
                   borderColor:
                     scanFilename === sample.filename
-                      ? 'var(--ink-primary)'
-                      : 'var(--border-hairline)',
+                      ? 'var(--espresso)'
+                      : 'var(--border-subtle)',
                 }}
               >
                 {sample.filename}
@@ -380,43 +387,57 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
             ))}
           </div>
 
-          <textarea
-            rows={10}
-            value={scanText}
-            onChange={(e) => setScanText(e.target.value)}
-            placeholder="Paste a handover markdown doc, repo README, or .env file here..."
-            className="w-full p-3 rounded-xl border font-mono-tech text-xs leading-relaxed"
-            style={{
-              backgroundColor: 'var(--bg-canvas)',
-              borderColor: 'var(--border-hairline)',
-              color: 'var(--ink-primary)',
-            }}
-          />
+          {/* Code Textarea with Terracotta Laser Scan Beam Overlay */}
+          <div className="relative rounded-xl overflow-hidden">
+            <textarea
+              rows={9}
+              value={scanText}
+              onChange={(e) => setScanText(e.target.value)}
+              placeholder="Paste a handover doc, repo README, or .env file..."
+              className="vault-input w-full p-3.5 font-mono-tech text-xs leading-relaxed"
+            />
+            {isScanningAnim && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 h-1.5 animate-scan-beam"
+                style={{
+                  background:
+                    'linear-gradient(90deg, transparent, #D94E28, #F59E0B, #D94E28, transparent)',
+                  boxShadow: '0 0 18px 4px rgba(217, 78, 40, 0.45)',
+                }}
+              />
+            )}
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono-tech text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-              Target: {scanFilename}
+            <span className="font-mono-tech text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              File: {scanFilename}
             </span>
+            {/* Single Primary Terracotta CTA on Shared Accounts page */}
             <button
               type="button"
+              disabled={isScanningAnim}
               onClick={() => handleRunScan()}
-              className="vault-btn vault-btn-accent px-4 py-2 text-xs"
+              className="vault-btn vault-btn-terracotta px-4 py-2 text-xs"
             >
               <ShieldAlert className="w-4 h-4" />
-              Scan for Exposed Secrets
+              {isScanningAnim ? 'Scanning Artifact…' : 'Scan for Exposed Secrets'}
             </button>
           </div>
-        </div>
+        </section>
 
-        {/* Scanner Results Pane */}
-        <div className="xl:col-span-6 vault-card p-5 flex flex-col">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: 'var(--border-hairline)' }}>
+        {/* Detected Risks Panel */}
+        <section className="xl:col-span-6 vault-card p-6 flex flex-col animate-stagger-3">
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
             <div>
-              <h3 className="font-editorial text-xl font-semibold">
+              <h2 className="font-editorial text-xl font-semibold">
                 Detected Risks ({findings.length})
-              </h3>
-              <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
-                Push findings into the Ownership Transfer Checklist with 1 click.
+              </h2>
+              <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                Auto-generates transfer tasks in your checklist below.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -432,7 +453,7 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
                 type="button"
                 disabled={findings.length === 0 || findings.every((f) => f.addedToChecklist)}
                 onClick={() => handlePushFindingsToChecklist()}
-                className="vault-btn vault-btn-primary px-3 py-1.5 text-xs"
+                className="vault-btn vault-btn-ink px-3 py-1.5 text-xs"
               >
                 <KeyRound className="w-3.5 h-3.5" />
                 Push All to Checklist
@@ -442,48 +463,46 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
 
           <div className="flex-1 overflow-y-auto max-h-[340px] py-3 space-y-2.5">
             {findings.length === 0 ? (
-              <div className="py-14 text-center">
+              <div className="py-12 text-center">
                 <ShieldCheck
                   className="w-10 h-10 mx-auto mb-2"
                   style={{ color: 'var(--accent-emerald)' }}
                 />
-                <div className="font-semibold text-sm">Clean Handover Artifact!</div>
-                <p className="text-xs mt-1" style={{ color: 'var(--ink-secondary)' }}>
-                  No hardcoded API keys, DB passwords, or personal emails detected in{' '}
-                  <span className="font-mono-tech">{scanFilename}</span>.
+                <div className="font-semibold text-sm">Clean Handover File!</div>
+                <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
+                  No exposed API tokens, passwords, or personal emails found in {scanFilename}.
                 </p>
               </div>
             ) : (
               findings.map((f) => (
                 <div
                   key={f.id}
-                  className="p-3 rounded-xl border text-xs space-y-1.5"
+                  className="vault-subcard p-3.5 text-xs space-y-1.5 animate-extract-pop"
                   style={{
-                    backgroundColor: 'var(--bg-canvas)',
                     borderColor:
                       f.severity === 'critical'
-                        ? 'var(--accent-vermilion)'
-                        : 'var(--border-hairline)',
+                        ? 'rgba(190, 18, 60, 0.35)'
+                        : 'var(--border-subtle)',
                   }}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span
-                        className="font-mono-tech text-[10px] font-bold px-1.5 py-0.5 rounded uppercase"
+                        className="font-mono-tech text-[10px] font-bold px-2 py-0.5 rounded-full uppercase"
                         style={{
                           backgroundColor:
                             f.severity === 'critical'
-                              ? 'var(--accent-vermilion-soft)'
-                              : 'var(--accent-amber-soft)',
+                              ? 'var(--accent-rose-soft)'
+                              : 'var(--accent-tint)',
                           color:
                             f.severity === 'critical'
-                              ? 'var(--accent-vermilion)'
-                              : 'var(--accent-amber)',
+                              ? 'var(--accent-rose)'
+                              : 'var(--accent-amber-ink)',
                         }}
                       >
-                        {f.severity} · {f.type}
+                        {f.severity} • {f.type}
                       </span>
-                      <span className="font-mono-tech text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                      <span className="font-mono-tech text-[11px]" style={{ color: 'var(--text-muted)' }}>
                         Line {f.lineNumber}
                       </span>
                     </div>
@@ -491,31 +510,37 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
                       type="button"
                       disabled={f.addedToChecklist}
                       onClick={() => handlePushFindingsToChecklist([f])}
-                      className="vault-btn vault-btn-ghost px-2 py-1 text-[11px]"
+                      className="vault-btn vault-btn-ghost px-2.5 py-1 text-[11px]"
                     >
-                      {f.addedToChecklist ? '✓ In Checklist' : '+ Add Task'}
+                      {f.addedToChecklist ? '✓ Queued' : '+ Add Task'}
                     </button>
                   </div>
-                  <div className="font-mono-tech text-[11px] px-2 py-1 rounded break-all" style={{ backgroundColor: 'var(--bg-subtle)' }}>
+                  <div
+                    className="font-mono-tech text-[11px] px-2.5 py-1.5 rounded-lg break-all border"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                  >
                     {revealSecrets ? f.matchedValue : f.redactedValue}
                   </div>
-                  <p style={{ color: 'var(--ink-secondary)' }}>{f.recommendation}</p>
+                  <p style={{ color: 'var(--text-secondary)' }}>{f.recommendation}</p>
                 </div>
               ))
             )}
           </div>
-        </div>
+        </section>
       </div>
 
       {/* 1-Click Ownership Transfer Checklist */}
-      <div className="vault-card p-5 space-y-4">
+      <section className="vault-card p-6 space-y-4 animate-stagger-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <h3 className="font-editorial text-xl font-semibold">
+            <h2 className="font-editorial text-xl font-semibold">
               1-Click Ownership Transfer Checklist ({filteredCredentials.length})
-            </h3>
-            <p className="text-xs mt-0.5" style={{ color: 'var(--ink-secondary)' }}>
-              GitHub orgs, cloud consoles, social handles, Canva teams, DNS &amp; payment gateways.
+            </h2>
+            <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+              GitHub orgs, cloud consoles, Instagram/LinkedIn, Canva Teams, DNS &amp; payments.
             </p>
           </div>
 
@@ -525,14 +550,14 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className="px-2.5 py-1 rounded-md text-xs font-mono-tech uppercase border cursor-pointer"
+                className="px-3 py-1 rounded-full text-xs font-mono-tech uppercase border cursor-pointer"
                 style={{
                   backgroundColor:
-                    statusFilter === st ? 'var(--ink-primary)' : 'var(--bg-canvas)',
+                    statusFilter === st ? 'var(--espresso)' : 'var(--bg-warm-card)',
                   color:
-                    statusFilter === st ? 'var(--bg-surface)' : 'var(--ink-secondary)',
+                    statusFilter === st ? 'var(--bg-surface)' : 'var(--text-secondary)',
                   borderColor:
-                    statusFilter === st ? 'var(--ink-primary)' : 'var(--border-hairline)',
+                    statusFilter === st ? 'var(--espresso)' : 'var(--border-subtle)',
                 }}
               >
                 {st}
@@ -541,17 +566,19 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
           </div>
         </div>
 
-        {/* Platform Filter Row */}
-        <div className="flex flex-wrap gap-1.5 pb-2 border-b" style={{ borderColor: 'var(--border-hairline)' }}>
+        <div
+          className="flex flex-wrap gap-1.5 pb-3 border-b"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
           <button
             type="button"
             onClick={() => setPlatformFilter('all')}
-            className="px-2.5 py-1 rounded-md text-xs font-medium border cursor-pointer"
+            className="px-3 py-1 rounded-full text-xs font-medium border cursor-pointer"
             style={{
               backgroundColor:
                 platformFilter === 'all' ? 'var(--bg-subtle)' : 'transparent',
               borderColor:
-                platformFilter === 'all' ? 'var(--border-strong)' : 'var(--border-hairline)',
+                platformFilter === 'all' ? 'var(--border-strong)' : 'var(--border-subtle)',
             }}
           >
             All Platforms
@@ -561,14 +588,12 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
               key={plat}
               type="button"
               onClick={() => setPlatformFilter(plat)}
-              className="px-2.5 py-1 rounded-md text-xs font-medium border cursor-pointer"
+              className="px-3 py-1 rounded-full text-xs font-medium border cursor-pointer"
               style={{
                 backgroundColor:
                   platformFilter === plat ? 'var(--bg-subtle)' : 'transparent',
                 borderColor:
-                  platformFilter === plat
-                    ? 'var(--border-strong)'
-                    : 'var(--border-hairline)',
+                  platformFilter === plat ? 'var(--border-strong)' : 'var(--border-subtle)',
               }}
             >
               {plat}
@@ -576,65 +601,71 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
           ))}
         </div>
 
-        {/* Checklist Items */}
         <div className="space-y-3">
           {filteredCredentials.map((asset) => {
             const isRotated = asset.status === 'rotated';
             const isExposed = asset.status === 'exposed';
-            const statusColor = isRotated
-              ? 'var(--accent-emerald)'
-              : isExposed
-              ? 'var(--accent-vermilion)'
-              : 'var(--accent-amber)';
-            const statusSoft = isRotated
-              ? 'var(--accent-emerald-soft)'
-              : isExposed
-              ? 'var(--accent-vermilion-soft)'
-              : 'var(--accent-amber-soft)';
-
             return (
               <div
                 key={asset.id}
-                className="p-4 rounded-xl border flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                className="vault-subcard p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                 style={{
-                  backgroundColor: 'var(--bg-canvas)',
                   borderColor: isExposed
-                    ? 'var(--accent-vermilion)'
-                    : 'var(--border-hairline)',
+                    ? 'rgba(190, 18, 60, 0.35)'
+                    : 'var(--border-subtle)',
                 }}
               >
                 <div className="space-y-1.5 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className="stamp-badge"
-                      style={{ color: statusColor, backgroundColor: statusSoft }}
+                      className={`font-mono-tech text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase ${
+                        justRotatedId === asset.id ? 'animate-check-pop' : ''
+                      }`}
+                      style={{
+                        backgroundColor: isRotated
+                          ? 'var(--accent-emerald-soft)'
+                          : isExposed
+                          ? 'var(--accent-rose-soft)'
+                          : 'var(--accent-tint)',
+                        color: isRotated
+                          ? 'var(--accent-emerald)'
+                          : isExposed
+                          ? 'var(--accent-rose)'
+                          : 'var(--accent-amber-ink)',
+                      }}
                     >
                       {asset.status}
                     </span>
                     <span
-                      className="font-mono-tech text-[11px] px-2 py-0.5 rounded border"
+                      className="text-xs px-2.5 py-0.5 rounded-full border"
                       style={{
-                        borderColor: 'var(--border-hairline)',
                         backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--text-secondary)',
                       }}
                     >
                       {asset.platform}
                     </span>
                     {asset.auditHash && (
-                      <span className="font-mono-tech text-[10px]" style={{ color: 'var(--accent-emerald)' }}>
+                      <span
+                        className="font-mono-tech text-[10px]"
+                        style={{ color: 'var(--accent-emerald)' }}
+                      >
                         ✓ {asset.auditHash}
                       </span>
                     )}
                   </div>
+
                   <div className="font-semibold text-sm">{asset.name}</div>
-                  <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
+                  <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                     {asset.findingNote}
                   </p>
-                  <div className="flex flex-wrap items-center gap-2 text-xs pt-1">
-                    <span style={{ color: 'var(--ink-muted)' }}>
-                      From: <strong style={{ color: 'var(--ink-primary)' }}>{asset.currentOwner}</strong>
+
+                  <div className="flex flex-wrap items-center gap-2 text-xs pt-0.5">
+                    <span style={{ color: 'var(--text-muted)' }}>
+                      From: <strong style={{ color: 'var(--text-primary)' }}>{asset.currentOwner}</strong>
                     </span>
-                    <span style={{ color: 'var(--ink-muted)' }}>→</span>
+                    <span style={{ color: 'var(--text-muted)' }}>→</span>
                     {editingOwnerId === asset.id ? (
                       <form
                         onSubmit={(e) => {
@@ -650,14 +681,10 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
                           type="text"
                           value={editingOwnerValue}
                           onChange={(e) => setEditingOwnerValue(e.target.value)}
-                          className="px-2 py-0.5 rounded border text-xs"
-                          style={{
-                            backgroundColor: 'var(--bg-surface)',
-                            borderColor: 'var(--border-strong)',
-                          }}
+                          className="vault-input px-2 py-0.5 text-xs"
                           autoFocus
                         />
-                        <button type="submit" className="vault-btn vault-btn-primary px-2 py-0.5 text-[11px]">
+                        <button type="submit" className="vault-btn vault-btn-ink px-2 py-0.5 text-[11px]">
                           Save
                         </button>
                       </form>
@@ -688,9 +715,13 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
                   </button>
                   <button
                     type="button"
-                    onClick={() => onToggleRotate(asset.id)}
+                    onClick={() => {
+                      setJustRotatedId(asset.id);
+                      onToggleRotate(asset.id);
+                      window.setTimeout(() => setJustRotatedId(null), 600);
+                    }}
                     className={`vault-btn px-3.5 py-2 text-xs ${
-                      isRotated ? 'vault-btn-ghost' : 'vault-btn-primary'
+                      isRotated ? 'vault-btn-ghost' : 'vault-btn-ink'
                     }`}
                   >
                     {isRotated ? (
@@ -710,19 +741,19 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
             );
           })}
         </div>
-      </div>
+      </section>
 
       {/* Transfer Script Modal */}
       <ModalDialog
         open={Boolean(scriptModalAsset)}
         onClose={() => setScriptModalAsset(null)}
         title={scriptModalAsset ? `Transfer Protocol: ${scriptModalAsset.name}` : ''}
-        subtitle={scriptModalAsset ? `${scriptModalAsset.platform} · Automated Handoff Brief` : ''}
+        subtitle={scriptModalAsset ? `${scriptModalAsset.platform} • Ready-to-send handoff brief` : ''}
       >
         {scriptModalAsset && (
           <div className="space-y-4 text-sm">
-            <div className="space-y-2">
-              <div className="font-mono-tech text-[11px] uppercase font-bold" style={{ color: 'var(--accent-cobalt)' }}>
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-wide mb-2" style={{ color: 'var(--text-muted)' }}>
                 Step-by-Step Rotation Checklist
               </div>
               <ol className="list-decimal list-inside space-y-1.5 text-xs">
@@ -733,27 +764,21 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
                 ))}
               </ol>
             </div>
-
             <div>
-              <div className="font-mono-tech text-[11px] uppercase font-bold mb-1.5" style={{ color: 'var(--ink-muted)' }}>
-                Ready-to-Send Handoff Email / Slack Notice
+              <div className="text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: 'var(--text-muted)' }}>
+                Copyable Handoff Email / Slack Notice
               </div>
               <pre
-                className="p-3 rounded-xl border font-mono-tech text-xs whitespace-pre-wrap leading-relaxed"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                }}
+                className="vault-subcard p-3.5 font-mono-tech text-xs whitespace-pre-wrap leading-relaxed"
               >
                 {buildTransferScript(scriptModalAsset)}
               </pre>
             </div>
-
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end">
               <button
                 type="button"
                 onClick={() => copyTransferScript(scriptModalAsset)}
-                className="vault-btn vault-btn-primary px-4 py-2 text-xs"
+                className="vault-btn vault-btn-terracotta px-4 py-2 text-xs"
               >
                 <ClipboardCopy className="w-3.5 h-3.5" />
                 Copy Handoff Script
@@ -767,40 +792,28 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
       <ModalDialog
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}
-        title="Add Club Asset to Rotation Checklist"
-        subtitle="Track ownership transfer for any repository, cloud account, or social handle"
+        title="Add Shared Club Account"
+        subtitle="Track ownership transfer for any GitHub org, cloud login, or social handle"
       >
-        <form onSubmit={handleAddCustomAsset} className="space-y-3 text-sm">
+        <form onSubmit={handleAddCustomAsset} className="space-y-3.5 text-sm">
           <div>
-            <label className="block font-mono-tech text-[11px] uppercase mb-1">
-              Asset Name *
-            </label>
+            <label className="block text-xs font-medium mb-1">Account / Asset Name *</label>
             <input
               type="text"
               required
               value={assetName}
               onChange={(e) => setAssetName(e.target.value)}
-              placeholder="e.g., LinkedIn Company Page (`Prometheus Society`)"
-              className="w-full px-3 py-2 rounded-lg border text-sm"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-hairline)',
-              }}
+              placeholder="e.g., LinkedIn Company Page"
+              className="vault-input w-full px-3 py-2 text-sm"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-mono-tech text-[11px] uppercase mb-1">
-                Platform
-              </label>
+              <label className="block text-xs font-medium mb-1">Platform</label>
               <select
                 value={assetPlatform}
                 onChange={(e) => setAssetPlatform(e.target.value as AssetPlatform)}
-                className="w-full px-3 py-2 rounded-lg border text-sm"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                }}
+                className="vault-input w-full px-3 py-2 text-sm"
               >
                 {PLATFORMS.map((p) => (
                   <option key={p} value={p}>
@@ -810,19 +823,13 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
               </select>
             </div>
             <div>
-              <label className="block font-mono-tech text-[11px] uppercase mb-1">
-                Risk Level
-              </label>
+              <label className="block text-xs font-medium mb-1">Risk Level</label>
               <select
                 value={assetRisk}
                 onChange={(e) =>
                   setAssetRisk(e.target.value as CredentialAsset['riskLevel'])
                 }
-                className="w-full px-3 py-2 rounded-lg border text-sm"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                }}
+                className="vault-input w-full px-3 py-2 text-sm"
               >
                 <option value="critical">Critical</option>
                 <option value="high">High</option>
@@ -833,52 +840,33 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-mono-tech text-[11px] uppercase mb-1">
-                Outgoing Owner
-              </label>
+              <label className="block text-xs font-medium mb-1">Outgoing Owner</label>
               <input
                 type="text"
                 value={assetCurrentOwner}
                 onChange={(e) => setAssetCurrentOwner(e.target.value)}
-                placeholder="e.g., Vikram Rao (personal email)"
-                className="w-full px-3 py-2 rounded-lg border text-sm"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                }}
+                placeholder="Vikram Rao"
+                className="vault-input w-full px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block font-mono-tech text-[11px] uppercase mb-1">
-                Incoming Owner
-              </label>
+              <label className="block text-xs font-medium mb-1">Incoming Owner</label>
               <input
                 type="text"
                 value={assetIncomingOwner}
                 onChange={(e) => setAssetIncomingOwner(e.target.value)}
-                placeholder="e.g., Meera Nair (2026 Media Lead)"
-                className="w-full px-3 py-2 rounded-lg border text-sm"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                }}
+                placeholder="Meera Nair"
+                className="vault-input w-full px-3 py-2 text-sm"
               />
             </div>
           </div>
           <div>
-            <label className="block font-mono-tech text-[11px] uppercase mb-1">
-              Finding / Handover Note
-            </label>
+            <label className="block text-xs font-medium mb-1">Handover Note</label>
             <textarea
               rows={2}
               value={assetNote}
               onChange={(e) => setAssetNote(e.target.value)}
-              placeholder="Why does this access need to be rotated?"
-              className="w-full px-3 py-2 rounded-lg border text-sm"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-hairline)',
-              }}
+              className="vault-input w-full px-3 py-2 text-sm"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
@@ -889,8 +877,8 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
             >
               Cancel
             </button>
-            <button type="submit" className="vault-btn vault-btn-primary px-4 py-2 text-xs">
-              Add Asset
+            <button type="submit" className="vault-btn vault-btn-terracotta px-4 py-2 text-xs">
+              Add Account
             </button>
           </div>
         </form>

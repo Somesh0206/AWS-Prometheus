@@ -1,16 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Archive,
+  ArrowRight,
+  BookOpen,
   CheckCircle2,
   GitBranch,
+  GraduationCap,
+  HelpCircle,
   KeyRound,
-  LayoutDashboard,
   Menu,
   MessageSquareText,
   Mic,
   Moon,
   RotateCcw,
   Search,
+  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
@@ -35,11 +39,11 @@ import {
 } from './types/vault';
 
 const STORAGE_KEYS = {
-  dossiers: 'hv_dossiers_v1',
-  decisions: 'hv_decisions_v1',
-  credentials: 'hv_credentials_v1',
-  activities: 'hv_activities_v1',
-  theme: 'hv_theme_v1',
+  dossiers: 'hv_dossiers_v2',
+  decisions: 'hv_decisions_v2',
+  credentials: 'hv_credentials_v2',
+  activities: 'hv_activities_v2',
+  theme: 'hv_theme_v2',
 };
 
 function loadState<T>(key: string, fallback: T): T {
@@ -53,7 +57,8 @@ function loadState<T>(key: string, fallback: T): T {
 }
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<VaultTab>('overview');
+  // Default to Exit Interview matching the primary template showcase
+  const [activeTab, setActiveTab] = useState<VaultTab>('interview');
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
     loadState<'light' | 'dark'>(STORAGE_KEYS.theme, 'light')
   );
@@ -75,10 +80,11 @@ export function App() {
   );
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [howItWorksOpen, setHowItWorksOpen] = useState<boolean>(false);
+  const [committeeModalOpen, setCommitteeModalOpen] = useState<boolean>(false);
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Sync theme to document root
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     try {
@@ -88,7 +94,6 @@ export function App() {
     }
   }, [theme]);
 
-  // Persist core vault collections
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.dossiers, JSON.stringify(dossiers));
@@ -100,7 +105,6 @@ export function App() {
     }
   }, [dossiers, decisions, credentials, activities]);
 
-  // Global Cmd+K / Ctrl+K shortcut for Vault Search
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -112,9 +116,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-  };
+  const showToast = (msg: string) => setToast(msg);
 
   useEffect(() => {
     if (!toast) return;
@@ -135,11 +137,9 @@ export function App() {
     ]);
   };
 
-  // Cross-module handler when a new Exit-Interview Dossier is sealed
   const handlePublishDossier = (newDossier: HandoverDossier) => {
     setDossiers((prev) => [newDossier, ...prev]);
 
-    // Auto-create a linked Decision-Graph node
     const linkedNode: DecisionNode = {
       id: `dec-exit-${Date.now()}`,
       title: `${newDossier.leadName} Handover (${newDossier.role.split(' ')[0]})`,
@@ -155,13 +155,13 @@ export function App() {
       budgetPlanned: 'Exit Handover',
       budgetActual: `${newDossier.durationMinutes}m Sealed`,
       summary: newDossier.summary,
-      whatWasTried: `Conducted structured AI Exit-Interview for ${newDossier.role}.`,
-      whatHappened: `Compiled dossier ${newDossier.code} with ${newDossier.tribalWisdom.length} wisdom insights and ${newDossier.vendors.length} vendors.`,
-      whyItHappened: 'Captured live tribal knowledge before graduation.',
+      whatWasTried: `Conducted guided AI Exit Interview for ${newDossier.role}.`,
+      whatHappened: `Compiled playbook ${newDossier.code} with ${newDossier.vendors.length} vendors and ${newDossier.tribalWisdom.length} tips.`,
+      whyItHappened: 'Captured senior knowledge before graduation.',
       playbookRule:
         newDossier.tribalWisdom[0] ??
         newDossier.pitfalls[0] ??
-        'Follow verified dossier checklist.',
+        'Follow verified senior playbook checklist.',
       parentIds: [decisions[decisions.length - 1]?.id ?? 'dec-2026-sla-engine'],
       x: 845,
       y: 195,
@@ -177,11 +177,10 @@ export function App() {
     };
     setDecisions((prev) => [...prev, linkedNode]);
 
-    // Auto-inject any secret pointers into Credential Rotation Checklist
     if (newDossier.secretPointers.length > 0) {
       const autoCreds: CredentialAsset[] = newDossier.secretPointers.map((ptr, idx) => ({
         id: `cred-exit-${Date.now()}-${idx}`,
-        name: `Exit-Interview Flag (${newDossier.leadName})`,
+        name: `Handover Account Flag (${newDossier.leadName})`,
         platform: ptr.toLowerCase().includes('github')
           ? 'GitHub Org'
           : ptr.toLowerCase().includes('canva') || ptr.toLowerCase().includes('drive')
@@ -196,8 +195,8 @@ export function App() {
         findingNote: ptr,
         rotationSteps: [
           `Coordinate with ${newDossier.leadName} to transfer access referenced in ${newDossier.code}`,
-          'Bind 2FA and recovery credentials to official club role email',
-          'Mark rotated in Handover Vault to stamp verification hash',
+          'Bind 2FA and recovery credentials to official club email',
+          'Mark rotated in Shared Accounts to stamp verification hash',
         ],
         lastUpdated: newDossier.completedAt,
       }));
@@ -206,18 +205,18 @@ export function App() {
 
     pushActivity(
       newDossier.leadName,
-      `sealed Exit Dossier ${newDossier.code} (synced to Graph, Credentials & RAG)`,
+      `sealed playbook ${newDossier.code} (synced across Vault)`,
       'interview'
     );
     showToast(
-      `Published ${newDossier.code}! Synced to Decision-Graph, Access Checklist & Ask the Alumni.`
+      `Sealed ${newDossier.code}! Auto-synced to Past Decisions, Shared Accounts & Ask Past Leads.`
     );
   };
 
   const handleAddDecisionNode = (node: DecisionNode) => {
     setDecisions((prev) => [...prev, node]);
-    pushActivity(node.owner, `logged "${node.title}" to Decision-Graph`, 'graph');
-    showToast(`Added "${node.title}" to Decision-Graph and indexed into RAG.`);
+    pushActivity(node.owner, `logged "${node.title}" to Past Decisions`, 'graph');
+    showToast(`Added "${node.title}" to Past Decisions & Ask Past Leads.`);
   };
 
   const handleToggleRotateCredential = (id: string) => {
@@ -250,13 +249,13 @@ export function App() {
     );
     if (label) {
       pushActivity(
-        'Access Vault',
+        'Shared Accounts',
         nowRotated ? `rotated & verified ${label}` : `reopened rotation for ${label}`,
         'credentials'
       );
       showToast(
         nowRotated
-          ? `Verified rotation for ${label} with cryptographic audit stamp.`
+          ? `Rotated & verified ${label} with audit hash!`
           : `Reopened ${label} for transfer verification.`
       );
     }
@@ -266,7 +265,7 @@ export function App() {
     setCredentials((prev) => [...items, ...prev]);
     pushActivity(
       'Secret Scanner',
-      `added ${items.length} access transfer task${items.length > 1 ? 's' : ''}`,
+      `queued ${items.length} account transfer${items.length > 1 ? 's' : ''}`,
       'credentials'
     );
   };
@@ -275,7 +274,7 @@ export function App() {
     setCredentials((prev) =>
       prev.map((c) => (c.id === id ? { ...c, incomingOwner } : c))
     );
-    showToast(`Updated incoming lead to ${incomingOwner}.`);
+    showToast(`Reassigned incoming owner to ${incomingOwner}.`);
   };
 
   const handleJumpToAskAlumni = (prompt: string) => {
@@ -288,12 +287,12 @@ export function App() {
     setDecisions(SEED_DECISION_NODES);
     setCredentials(SEED_CREDENTIALS);
     setActivities(SEED_ACTIVITIES);
-    showToast('Restored default Prometheus 2023–2026 Vault dataset.');
+    setCommitteeModalOpen(false);
+    showToast('Restored clean Cultural Fest Committee 2025–26 demo dataset.');
   };
 
-  const exposedAlertCount = credentials.filter((c) => c.status === 'exposed').length;
+  const exposedCount = credentials.filter((c) => c.status === 'exposed').length;
 
-  // Global Quick Search Results
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
@@ -310,10 +309,10 @@ export function App() {
       if (hay.includes(q)) {
         results.push({
           id: d.id,
-          title: `${d.code} · ${d.leadName}`,
+          title: `${d.code} • ${d.leadName}`,
           subtitle: `${d.role} (${d.tenure})`,
           tab: 'interview',
-          badge: 'DOSSIER',
+          badge: 'PLAYBOOK',
         });
       }
     });
@@ -323,7 +322,7 @@ export function App() {
       if (hay.includes(q)) {
         results.push({
           id: n.id,
-          title: `${n.quarter} · ${n.title}`,
+          title: `${n.quarter} • ${n.title}`,
           subtitle: n.playbookRule,
           tab: 'graph',
           badge: n.outcome.toUpperCase(),
@@ -337,9 +336,9 @@ export function App() {
         results.push({
           id: c.id,
           title: c.name,
-          subtitle: `${c.platform} · ${c.status.toUpperCase()}`,
+          subtitle: `${c.platform} • ${c.status.toUpperCase()}`,
           tab: 'credentials',
-          badge: 'ACCESS',
+          badge: 'ACCOUNT',
         });
       }
     });
@@ -350,100 +349,110 @@ export function App() {
   const navItems: {
     id: VaultTab;
     label: string;
-    shortDesc: string;
+    subtitle: string;
     icon: React.ReactNode;
     badge?: string;
-    badgeAlert?: boolean;
+    badgeTone?: 'terracotta' | 'amber' | 'rose';
   }[] = [
     {
       id: 'overview',
-      label: 'Command Vault',
-      shortDesc: 'Living Playbook Index',
-      icon: <LayoutDashboard className="w-4 h-4" />,
+      label: 'Playbook Home',
+      subtitle: 'Overview & checklist',
+      icon: <BookOpen className="w-4 h-4" />,
     },
     {
       id: 'interview',
-      label: 'AI Exit-Interview',
-      shortDesc: 'Voice / Chat Dossier Bot',
+      label: 'Exit Interview',
+      subtitle: '10-min guided handover',
       icon: <Mic className="w-4 h-4" />,
-      badge: String(dossiers.length),
+      badge: String(dossiers.length + 1),
+      badgeTone: 'terracotta',
     },
     {
       id: 'graph',
-      label: 'Decision-Graph',
-      shortDesc: 'Post-Mortem Replay',
+      label: 'Past Decisions',
+      subtitle: 'What worked & failed',
       icon: <GitBranch className="w-4 h-4" />,
       badge: String(decisions.length),
+      badgeTone: 'amber',
     },
     {
       id: 'credentials',
-      label: 'Credential Vault',
-      shortDesc: 'Scanner & 1-Click Rotation',
+      label: 'Shared Accounts',
+      subtitle: 'Logins & ownership',
       icon: <KeyRound className="w-4 h-4" />,
-      badge: exposedAlertCount > 0 ? `${exposedAlertCount}!` : 'OK',
-      badgeAlert: exposedAlertCount > 0,
+      badge: exposedCount > 0 ? `${exposedCount} due` : 'Safe',
+      badgeTone: exposedCount > 0 ? 'rose' : 'amber',
     },
     {
       id: 'copilot',
-      label: 'Ask the Alumni',
-      shortDesc: 'Cited RAG Co-Pilot',
+      label: 'Ask Past Leads',
+      subtitle: 'Search alumni advice',
       icon: <MessageSquareText className="w-4 h-4" />,
-      badge: 'RAG',
     },
   ];
 
+  const getBadgeStyle = (
+    tone: 'terracotta' | 'amber' | 'rose' | undefined,
+    active: boolean
+  ): React.CSSProperties => {
+    if (tone === 'terracotta') {
+      return {
+        backgroundColor: 'var(--accent-primary)',
+        color: '#ffffff',
+      };
+    }
+    if (tone === 'rose') {
+      return {
+        backgroundColor: active ? 'rgba(255,255,255,0.18)' : 'var(--accent-rose-soft)',
+        color: active ? '#ffffff' : 'var(--accent-rose)',
+      };
+    }
+    return {
+      backgroundColor: active ? 'rgba(255,255,255,0.18)' : 'var(--accent-tint)',
+      color: active ? '#ffffff' : 'var(--accent-amber-ink)',
+    };
+  };
+
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row archival-grid">
-      {/* Left Archival Index Rail (Desktop) */}
+    <div className="min-h-screen flex flex-col lg:flex-row vault-canvas">
+      {/* LEFT SIDEBAR — Matches Uploaded Template */}
       <aside
-        className="hidden lg:flex lg:flex-col lg:w-72 shrink-0 border-r sticky top-0 h-screen"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-hairline)',
-        }}
+        className="hidden lg:flex lg:flex-col lg:w-64 shrink-0 border-r sticky top-0 h-screen sidebar-surface"
+        style={{ borderColor: 'var(--border-subtle)' }}
       >
-        {/* Brand Emblem */}
-        <div
-          className="p-5 border-b"
-          style={{ borderColor: 'var(--border-hairline)' }}
-        >
+        {/* Brand Header */}
+        <div className="px-5 pt-5 pb-4">
           <button
             type="button"
             onClick={() => setActiveTab('overview')}
-            className="flex items-center gap-3 text-left cursor-pointer w-full"
+            className="flex items-center gap-3 text-left cursor-pointer w-full group"
           >
             <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center border-2 shrink-0"
+              className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
               style={{
-                backgroundColor: 'var(--ink-primary)',
+                backgroundColor: 'var(--espresso)',
                 color: 'var(--bg-surface)',
-                borderColor: 'var(--ink-primary)',
               }}
             >
-              <Archive className="w-5 h-5" />
+              <Archive className="w-4 h-4" />
             </div>
             <div>
-              <div className="font-editorial text-xl font-bold leading-none">
+              <div className="font-editorial text-[19px] font-bold leading-none">
                 Handover Vault
               </div>
               <div
-                className="font-mono-tech text-[10px] uppercase mt-1 tracking-wider"
-                style={{ color: 'var(--accent-vermilion)' }}
+                className="text-[11px] font-medium mt-1"
+                style={{ color: 'var(--accent-primary)' }}
               >
-                LIVING PLAYBOOK ENGINE
+                Campus Club Memory
               </div>
             </div>
           </button>
         </div>
 
         {/* Navigation Links */}
-        <nav className="p-3.5 flex-1 space-y-1.5 overflow-y-auto" aria-label="Vault modules">
-          <div
-            className="font-mono-tech text-[10px] uppercase px-2.5 pb-1"
-            style={{ color: 'var(--ink-muted)' }}
-          >
-            Institutional Engines
-          </div>
+        <nav className="px-3 py-2 flex-1 space-y-1 overflow-y-auto" aria-label="Main navigation">
           {navItems.map((item) => {
             const active = activeTab === item.id;
             return (
@@ -451,47 +460,40 @@ export function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className="w-full text-left px-3 py-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 cursor-pointer"
+                className="w-full text-left px-3.5 py-2.5 rounded-xl transition-all flex items-center justify-between gap-2 cursor-pointer"
                 style={{
-                  backgroundColor: active ? 'var(--ink-primary)' : 'transparent',
-                  color: active ? 'var(--bg-surface)' : 'var(--ink-primary)',
-                  borderColor: active ? 'var(--ink-primary)' : 'transparent',
-                  boxShadow: active ? 'var(--shadow-card)' : 'none',
+                  backgroundColor: active ? 'var(--espresso)' : 'transparent',
+                  color: active ? 'var(--bg-surface)' : 'var(--text-primary)',
+                  boxShadow: active ? '0 4px 12px rgba(28, 25, 23, 0.14)' : 'none',
                 }}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="shrink-0">{item.icon}</span>
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className="shrink-0"
+                    style={{
+                      color: active ? 'var(--bg-surface)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {item.icon}
+                  </span>
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold truncate">{item.label}</div>
+                    <div className="text-[13.5px] font-semibold truncate leading-snug">
+                      {item.label}
+                    </div>
                     <div
                       className="text-[11px] truncate"
                       style={{
-                        color: active ? 'rgba(255,255,255,0.72)' : 'var(--ink-muted)',
+                        color: active ? 'rgba(255,255,255,0.72)' : 'var(--text-muted)',
                       }}
                     >
-                      {item.shortDesc}
+                      {item.subtitle}
                     </div>
                   </div>
                 </div>
                 {item.badge && (
                   <span
-                    className="font-mono-tech text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0"
-                    style={
-                      item.badgeAlert
-                        ? {
-                            backgroundColor: 'var(--accent-vermilion)',
-                            color: '#ffffff',
-                          }
-                        : active
-                        ? {
-                            backgroundColor: 'rgba(255,255,255,0.18)',
-                            color: 'var(--bg-surface)',
-                          }
-                        : {
-                            backgroundColor: 'var(--bg-subtle)',
-                            color: 'var(--ink-secondary)',
-                          }
-                    }
+                    className="text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0"
+                    style={getBadgeStyle(item.badgeTone, active)}
                   >
                     {item.badge}
                   </span>
@@ -501,91 +503,95 @@ export function App() {
           })}
         </nav>
 
-        {/* Bottom Vault Telemetry & Actions */}
+        {/* Bottom Status + Switch Theme Footer matching template */}
         <div
           className="p-4 border-t space-y-2.5"
-          style={{
-            borderColor: 'var(--border-hairline)',
-            backgroundColor: 'var(--bg-subtle)',
-          }}
+          style={{ borderColor: 'var(--border-subtle)' }}
         >
-          <div className="flex items-center justify-between text-xs font-mono-tech">
-            <span style={{ color: 'var(--ink-muted)' }}>MEMORY SYNC</span>
-            <span style={{ color: 'var(--accent-emerald)' }}>● LIVE LOCAL</span>
+          <div className="flex items-center gap-2 text-xs px-1" style={{ color: 'var(--text-secondary)' }}>
+            <span
+              className="w-2 h-2 rounded-full animate-rec"
+              style={{ backgroundColor: 'var(--accent-cobalt)' }}
+            />
+            <span>Auto-saved to AWS Vault</span>
           </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-              className="vault-btn vault-btn-ghost flex-1 py-1.5 text-xs"
-            >
-              {theme === 'light' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-              {theme === 'light' ? 'Microfiche' : 'Archival'}
-            </button>
-            <button
-              type="button"
-              onClick={handleResetDemoData}
-              title="Reset to default seeded club dataset"
-              className="vault-btn vault-btn-ghost px-2.5 py-1.5 text-xs"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+            className="vault-btn vault-btn-ghost w-full py-2 text-xs"
+          >
+            {theme === 'light' ? (
+              <>
+                <Moon className="w-3.5 h-3.5" />
+                Switch Theme
+              </>
+            ) : (
+              <>
+                <Sun className="w-3.5 h-3.5" />
+                Light Mode (Projector)
+              </>
+            )}
+          </button>
         </div>
       </aside>
 
-      {/* Main Content Shell */}
+      {/* MAIN SHELL */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Archival Utility Bar */}
+        {/* TOP HEADER BAR — Matches Uploaded Template */}
         <header
-          className="sticky top-0 z-20 px-4 sm:px-6 py-3 border-b backdrop-blur-md flex items-center justify-between gap-3"
+          className="sticky top-0 z-20 px-4 sm:px-7 py-3 border-b backdrop-blur-md flex items-center justify-between gap-3"
           style={{
             backgroundColor:
               theme === 'light'
-                ? 'rgba(243, 239, 230, 0.88)'
-                : 'rgba(13, 16, 21, 0.88)',
-            borderColor: 'var(--border-hairline)',
+                ? 'rgba(250, 248, 245, 0.88)'
+                : 'rgba(20, 18, 16, 0.88)',
+            borderColor: 'var(--border-subtle)',
           }}
         >
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen((v) => !v)}
-              aria-label="Toggle navigation menu"
+              aria-label="Toggle menu"
               className="lg:hidden vault-btn vault-btn-ghost p-2"
             >
               {mobileNavOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
-            <div className="lg:hidden font-editorial font-bold text-lg">
-              Handover Vault
-            </div>
 
-            {/* Quick Search Trigger */}
+            <span className="lg:hidden font-editorial font-bold text-lg shrink-0">
+              Handover Vault
+            </span>
+
+            {/* Search Pill matching template */}
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="hidden sm:flex items-center gap-3 px-3.5 py-1.5 rounded-lg border text-xs cursor-pointer transition-colors hover:opacity-90"
+              className="hidden sm:flex items-center justify-between gap-3 w-full max-w-md px-4 py-2 rounded-xl border text-xs cursor-pointer transition-colors hover:border-[#D6CEC2]"
               style={{
                 backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--ink-secondary)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-muted)',
               }}
             >
-              <Search className="w-3.5 h-3.5" />
-              <span>Search dossiers, vendors, post-mortems, keys…</span>
+              <span className="flex items-center gap-2.5 truncate">
+                <Search className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Search vendors, logins, or past advice...</span>
+              </span>
               <kbd
-                className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded border"
+                className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded border shrink-0"
                 style={{
-                  backgroundColor: 'var(--bg-subtle)',
-                  borderColor: 'var(--border-hairline)',
+                  backgroundColor: 'var(--bg-warm-card)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-secondary)',
                 }}
               >
-                Ctrl K
+                ⌘K
               </kbd>
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Right Header Pills matching template */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
@@ -594,72 +600,88 @@ export function App() {
             >
               <Search className="w-4 h-4" />
             </button>
+
             <button
               type="button"
-              onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-              aria-label="Toggle color theme"
-              className="lg:hidden vault-btn vault-btn-ghost p-2"
+              onClick={() => setCommitteeModalOpen(true)}
+              className="hidden md:inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-medium cursor-pointer transition-colors hover:opacity-85"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-primary)',
+              }}
             >
-              {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+              <GraduationCap className="w-3.5 h-3.5" style={{ color: 'var(--text-secondary)' }} />
+              <span>Cultural Fest Committee</span>
+              <span className="font-mono-tech text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                2025–26
+              </span>
             </button>
+
             <button
               type="button"
-              onClick={() => setActiveTab('interview')}
-              className="vault-btn vault-btn-accent px-3 py-1.5 text-xs"
+              onClick={() => setHowItWorksOpen(true)}
+              className="vault-btn vault-btn-ghost px-3.5 py-2 text-xs rounded-full"
             >
-              <Mic className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Exit Interview</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('copilot')}
-              className="vault-btn vault-btn-primary px-3 py-1.5 text-xs"
-            >
-              <MessageSquareText className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Ask Alumni</span>
+              <HelpCircle className="w-3.5 h-3.5" style={{ color: 'var(--text-secondary)' }} />
+              <span>How It Works</span>
             </button>
           </div>
         </header>
 
-        {/* Mobile Drawer Navigation */}
+        {/* Mobile Drawer */}
         {mobileNavOpen && (
           <div
-            className="lg:hidden p-3 border-b space-y-1.5"
+            className="lg:hidden p-3 border-b space-y-1.5 animate-page-reveal"
             style={{
               backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-hairline)',
+              borderColor: 'var(--border-subtle)',
             }}
           >
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setActiveTab(item.id);
-                  setMobileNavOpen(false);
-                }}
-                className="w-full text-left px-3 py-2.5 rounded-lg flex items-center justify-between text-sm font-semibold cursor-pointer"
-                style={{
-                  backgroundColor:
-                    activeTab === item.id ? 'var(--ink-primary)' : 'var(--bg-canvas)',
-                  color:
-                    activeTab === item.id ? 'var(--bg-surface)' : 'var(--ink-primary)',
-                }}
-              >
-                <span className="flex items-center gap-2">
-                  {item.icon}
-                  {item.label}
-                </span>
-                {item.badge && (
-                  <span className="font-mono-tech text-xs">{item.badge}</span>
-                )}
-              </button>
-            ))}
+            {navItems.map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    setMobileNavOpen(false);
+                  }}
+                  className="w-full text-left px-3.5 py-2.5 rounded-xl flex items-center justify-between text-sm font-semibold cursor-pointer"
+                  style={{
+                    backgroundColor: active ? 'var(--espresso)' : 'var(--bg-warm-card)',
+                    color: active ? 'var(--bg-surface)' : 'var(--text-primary)',
+                  }}
+                >
+                  <span className="flex items-center gap-2.5">
+                    {item.icon}
+                    {item.label}
+                  </span>
+                  {item.badge && (
+                    <span
+                      className="text-[11px] px-2 py-0.5 rounded-full"
+                      style={getBadgeStyle(item.badgeTone, active)}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+              className="vault-btn vault-btn-ghost w-full py-2 text-xs mt-1"
+            >
+              {theme === 'light' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
+              Switch Theme
+            </button>
           </div>
         )}
 
-        {/* Active Module Workspace */}
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+        {/* Active Page Canvas */}
+        <main className="flex-1 px-4 sm:px-7 py-6 max-w-[1380px] w-full mx-auto">
           {activeTab === 'overview' && (
             <VaultOverview
               dossiers={dossiers}
@@ -712,12 +734,12 @@ export function App() {
         </main>
       </div>
 
-      {/* Global Quick Search Modal */}
+      {/* GLOBAL QUICK SEARCH MODAL (⌘K) */}
       <ModalDialog
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
         title="Search Handover Vault"
-        subtitle="Instant lookup across senior dossiers, post-mortems, vendors, and credentials"
+        subtitle="Instant lookup across senior playbooks, past decisions, vendors, and shared logins"
       >
         <div className="space-y-4">
           <input
@@ -725,19 +747,14 @@ export function App() {
             autoFocus
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Type e.g. SoundCraft, AWS, sponsorship, Instagram, Ananya..."
-            className="w-full px-3.5 py-2.5 rounded-lg border text-sm"
-            style={{
-              backgroundColor: 'var(--bg-canvas)',
-              borderColor: 'var(--border-strong)',
-              color: 'var(--ink-primary)',
-            }}
+            placeholder="Try: SoundCraft, sponsorship, AWS, Instagram, Canva..."
+            className="vault-input w-full px-4 py-2.5 text-sm"
           />
 
           <div className="space-y-2 max-h-[340px] overflow-y-auto">
             {!searchQuery.trim() ? (
-              <div className="text-xs space-y-2" style={{ color: 'var(--ink-secondary)' }}>
-                <p>Try searching for:</p>
+              <div className="text-xs space-y-2" style={{ color: 'var(--text-secondary)' }}>
+                <p>Popular lookups:</p>
                 <div className="flex flex-wrap gap-1.5">
                   {['SoundCraft', 'sponsorship', 'AWS', 'Instagram', 'Canva', 'DevForge'].map(
                     (term) => (
@@ -745,10 +762,10 @@ export function App() {
                         key={term}
                         type="button"
                         onClick={() => setSearchQuery(term)}
-                        className="px-2.5 py-1 rounded-md border font-mono-tech text-xs cursor-pointer"
+                        className="px-3 py-1 rounded-full border text-xs cursor-pointer"
                         style={{
-                          backgroundColor: 'var(--bg-canvas)',
-                          borderColor: 'var(--border-hairline)',
+                          backgroundColor: 'var(--bg-warm-card)',
+                          borderColor: 'var(--border-subtle)',
                         }}
                       >
                         {term}
@@ -758,9 +775,9 @@ export function App() {
                 </div>
               </div>
             ) : searchResults.length === 0 ? (
-              <div className="py-6 text-center space-y-2">
-                <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
-                  No exact record found for “{searchQuery}”.
+              <div className="py-6 text-center space-y-2.5">
+                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                  No exact match for “{searchQuery}”.
                 </p>
                 <button
                   type="button"
@@ -770,9 +787,9 @@ export function App() {
                     setSearchQuery('');
                     handleJumpToAskAlumni(q);
                   }}
-                  className="vault-btn vault-btn-primary px-3 py-1.5 text-xs"
+                  className="vault-btn vault-btn-terracotta px-4 py-2 text-xs"
                 >
-                  Ask the Alumni Co-Pilot Instead
+                  Ask Past Leads Co-Pilot Instead
                 </button>
               </div>
             ) : (
@@ -785,25 +802,15 @@ export function App() {
                     setSearchOpen(false);
                     setSearchQuery('');
                   }}
-                  className="w-full text-left p-3 rounded-xl border flex items-center justify-between gap-3 cursor-pointer hover:opacity-90"
-                  style={{
-                    backgroundColor: 'var(--bg-canvas)',
-                    borderColor: 'var(--border-hairline)',
-                  }}
+                  className="w-full text-left vault-subcard p-3.5 flex items-center justify-between gap-3 cursor-pointer hover:border-[#D6CEC2]"
                 >
                   <div className="min-w-0">
                     <div className="font-semibold text-sm truncate">{res.title}</div>
-                    <div className="text-xs truncate mt-0.5" style={{ color: 'var(--ink-secondary)' }}>
+                    <div className="text-xs truncate mt-0.5" style={{ color: 'var(--text-secondary)' }}>
                       {res.subtitle}
                     </div>
                   </div>
-                  <span
-                    className="font-mono-tech text-[10px] font-bold px-2 py-0.5 rounded shrink-0"
-                    style={{
-                      backgroundColor: 'var(--bg-subtle)',
-                      color: 'var(--accent-cobalt)',
-                    }}
-                  >
+                  <span className="ai-citation-pill text-[10px] px-2.5 py-0.5 shrink-0">
                     {res.badge}
                   </span>
                 </button>
@@ -813,24 +820,153 @@ export function App() {
         </div>
       </ModalDialog>
 
-      {/* Live Toast Notification */}
+      {/* HOW IT WORKS INTERACTIVE WALKTHROUGH MODAL */}
+      <ModalDialog
+        open={howItWorksOpen}
+        onClose={() => setHowItWorksOpen(false)}
+        title="How Handover Vault Works"
+        subtitle="AI Institutional Memory & Living Playbook Engine — Designed for Zero Tribal Knowledge Loss"
+      >
+        <div className="space-y-4 text-sm">
+          <div className="ai-provenance-box p-3.5 text-xs leading-relaxed">
+            <div className="font-mono-tech text-[10px] font-bold uppercase mb-1 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5" />
+              Visual Provenance System
+            </div>
+            <p style={{ color: 'var(--text-primary)' }}>
+              <strong>White cards</strong> show raw senior records &amp; club artifacts.{' '}
+              <strong>Soft Amber (#FEF3C7)</strong> highlights AWS Bedrock-synthesized insights
+              and clickable citation pills so juniors always know what is AI-distilled vs verbatim.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            {[
+              {
+                step: '01',
+                title: 'Guided Exit Interview',
+                desc: '10-minute voice or text interview tailored to each club role. Auto-sorts vendors, tips & shared logins.',
+                tab: 'interview' as VaultTab,
+                cta: 'Open Exit Interview',
+              },
+              {
+                step: '02',
+                title: 'Decision-Graph Replay',
+                desc: 'Chronological 2023–2026 map linking budgets, sponsor emails, failures, and resulting playbook rules.',
+                tab: 'graph' as VaultTab,
+                cta: 'Replay Decisions',
+              },
+              {
+                step: '03',
+                title: 'Shared Accounts Scanner',
+                desc: 'Scans uploaded `.env` & notes for leaked API keys or personal emails and builds 1-click rotation steps.',
+                tab: 'credentials' as VaultTab,
+                cta: 'Scan Accounts',
+              },
+              {
+                step: '04',
+                title: 'Ask Past Leads (RAG)',
+                desc: 'Plain-English co-pilot grounded strictly in verified club records with clickable amber source citations.',
+                tab: 'copilot' as VaultTab,
+                cta: 'Ask Alumni Now',
+              },
+            ].map((item) => (
+              <div key={item.step} className="vault-subcard p-4 flex flex-col justify-between gap-3">
+                <div>
+                  <span
+                    className="font-mono-tech text-[11px] font-bold"
+                    style={{ color: 'var(--accent-primary)' }}
+                  >
+                    STEP {item.step}
+                  </span>
+                  <h4 className="font-semibold text-sm mt-0.5">{item.title}</h4>
+                  <p className="mt-1 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                    {item.desc}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHowItWorksOpen(false);
+                    setActiveTab(item.tab);
+                  }}
+                  className="text-xs font-semibold inline-flex items-center gap-1 cursor-pointer hover:underline"
+                  style={{ color: 'var(--accent-primary)' }}
+                >
+                  {item.cta} <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </ModalDialog>
+
+      {/* COMMITTEE WORKSPACE & DEMO DATA MODAL */}
+      <ModalDialog
+        open={committeeModalOpen}
+        onClose={() => setCommitteeModalOpen(false)}
+        title="Cultural Fest Committee • 2025–26"
+        subtitle="Workspace status & demo controls"
+      >
+        <div className="space-y-4 text-xs">
+          <div className="grid grid-cols-3 gap-3 text-center">
+            <div className="vault-subcard p-3">
+              <div className="font-editorial text-2xl font-bold">{dossiers.length}</div>
+              <div style={{ color: 'var(--text-muted)' }}>Sealed Playbooks</div>
+            </div>
+            <div className="vault-subcard p-3">
+              <div className="font-editorial text-2xl font-bold">{decisions.length}</div>
+              <div style={{ color: 'var(--text-muted)' }}>Decision Nodes</div>
+            </div>
+            <div className="vault-subcard p-3">
+              <div className="font-editorial text-2xl font-bold">{credentials.length}</div>
+              <div style={{ color: 'var(--text-muted)' }}>Tracked Logins</div>
+            </div>
+          </div>
+
+          <p className="leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+            All changes you make during a demo (new exit interviews, logged decisions, scanned
+            secrets, rotated accounts) auto-save locally and sync across every module in real time.
+          </p>
+
+          <div className="flex justify-between items-center pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button
+              type="button"
+              onClick={handleResetDemoData}
+              className="vault-btn vault-btn-ghost px-3.5 py-2 text-xs"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset Demo Dataset
+            </button>
+            <button
+              type="button"
+              onClick={() => setCommitteeModalOpen(false)}
+              className="vault-btn vault-btn-ink px-4 py-2 text-xs"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      </ModalDialog>
+
+      {/* TOAST NOTIFICATION */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 max-w-md px-4 py-3 rounded-xl border-2 flex items-center gap-2.5 text-xs font-medium shadow-xl"
+          className="fixed bottom-5 right-5 z-50 max-w-md px-4 py-3 rounded-xl border flex items-center gap-2.5 text-xs font-medium shadow-xl animate-toast"
           style={{
-            backgroundColor: 'var(--ink-primary)',
+            backgroundColor: 'var(--espresso)',
             color: 'var(--bg-surface)',
-            borderColor: 'var(--accent-emerald)',
+            borderColor: 'rgba(245, 158, 11, 0.45)',
           }}
         >
-          <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-emerald)' }} />
+          <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: '#F59E0B' }} />
           <span>{toast}</span>
           <button
             type="button"
             onClick={() => setToast(null)}
-            aria-label="Dismiss notification"
+            aria-label="Dismiss"
             className="ml-1 opacity-70 hover:opacity-100 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
