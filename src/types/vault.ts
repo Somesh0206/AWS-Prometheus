@@ -227,7 +227,8 @@ export interface CopilotMessage {
   retrievalMeta?: {
     chunksScanned: number;
     topScore: number;
-    mode: 'vault-rag' | 'live-llm-rag';
+    mode: 'aws-bedrock' | 'vault-rag' | 'live-llm-rag';
+    modelId?: string;
   };
 }
 

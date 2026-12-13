@@ -4,6 +4,7 @@ import {
   HandoverDossier,
   RagCitation,
 } from '../types/vault';
+import { invokeAwsBedrockRag } from './awsApi';
 
 export type GroundingScope = 'all' | 'dossiers' | 'decisions' | 'credentials';
 
@@ -245,6 +246,7 @@ export function retrieveGroundedChunks(
 
 export async function generateAlumniRagAnswer(params: {
   query: string;
+  societyName?: string;
   dossiers: HandoverDossier[];
   decisions: DecisionNode[];
   credentials: CredentialAsset[];
@@ -254,7 +256,8 @@ export async function generateAlumniRagAnswer(params: {
   content: string;
   citations: RagCitation[];
   chunksScanned: number;
-  mode: 'vault-rag' | 'live-llm-rag';
+  mode: 'aws-bedrock' | 'vault-rag' | 'live-llm-rag';
+  modelId?: string;
 }> {
   const corpus = buildVaultCorpus(
     params.dossiers,
@@ -275,6 +278,22 @@ export async function generateAlumniRagAnswer(params: {
       citations: [],
       chunksScanned: corpus.length,
       mode: 'vault-rag',
+    };
+  }
+
+  // 1. Try Live Amazon Bedrock via AWS API Gateway + Lambda first!
+  const bedrockRes = await invokeAwsBedrockRag({
+    query: params.query,
+    societyName: params.societyName ?? 'KIIT University Society',
+    citations,
+  });
+  if (bedrockRes.mode === 'aws-bedrock' && bedrockRes.answer) {
+    return {
+      content: bedrockRes.answer,
+      citations,
+      chunksScanned: corpus.length,
+      mode: 'aws-bedrock',
+      modelId: bedrockRes.modelId,
     };
   }
 

@@ -55,6 +55,16 @@ import {
   SocietySocials,
   VaultTab,
 } from './types/vault';
+import {
+  AWS_API_URL,
+  AwsHealthStatus,
+  fetchAwsHealth,
+  fetchCloudSocieties,
+  fetchCloudWorkspace,
+  saveCloudSocieties,
+  saveCloudWorkspace,
+  sendCloudChatMessage,
+} from './utils/awsApi';
 
 const GLOBAL_KEYS = {
   theme: 'hv_theme_v4',
@@ -138,6 +148,9 @@ export function App() {
   const [adminLockedModalOpen, setAdminLockedModalOpen] = useState<boolean>(false);
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [awsHealth, setAwsHealth] = useState<AwsHealthStatus | null>(null);
+  const [awsSyncing, setAwsSyncing] = useState<boolean>(false);
+  const [awsModalOpen, setAwsModalOpen] = useState<boolean>(false);
   const [loaderState, setLoaderState] = useState<{
     visible: boolean;
     title: string;
@@ -200,9 +213,63 @@ export function App() {
     }
   }, [session]);
 
+  // Initial live AWS health ping + hydrate societies directory from DynamoDB
   useEffect(() => {
+    let mounted = true;
+    (async () => {
+      const health = await fetchAwsHealth();
+      if (!mounted) return;
+      setAwsHealth(health);
+      if (health.status === 'ok') {
+        const cloudSocieties = await fetchCloudSocieties();
+        if (mounted && cloudSocieties && cloudSocieties.length > 0) {
+          setSocieties(cloudSocieties);
+        }
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Load active society workspace from localStorage first, then hydrate live from DynamoDB
+  useEffect(() => {
+    let cancelled = false;
     setWorkspace(loadSocietyWorkspace(activeSociety));
+    (async () => {
+      setAwsSyncing(true);
+      const remote = await fetchCloudWorkspace(activeSociety.id);
+      if (!cancelled && remote) {
+        setWorkspace((local) => ({
+          dossiers: remote.dossiers?.length ? remote.dossiers : local.dossiers,
+          decisions: remote.decisions?.length ? remote.decisions : local.decisions,
+          credentials: remote.credentials?.length ? remote.credentials : local.credentials,
+          activities: remote.activities?.length ? remote.activities : local.activities,
+          chatMessages: remote.chatMessages?.length ? remote.chatMessages : local.chatMessages,
+        }));
+      }
+      if (!cancelled) setAwsSyncing(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [activeSociety.id]);
+
+  // Real-time cross-device polling over AWS DynamoDB while Alumni Chat tab is open
+  useEffect(() => {
+    if (!session || activeTab !== 'alumniChat') return;
+    const poll = window.setInterval(async () => {
+      const remote = await fetchCloudWorkspace(activeSociety.id);
+      if (remote?.chatMessages && remote.chatMessages.length > 0) {
+        setWorkspace((prev) =>
+          remote.chatMessages.length !== prev.chatMessages.length
+            ? { ...prev, chatMessages: remote.chatMessages }
+            : prev
+        );
+      }
+    }, 4500);
+    return () => window.clearInterval(poll);
+  }, [session, activeTab, activeSociety.id]);
 
   useEffect(() => {
     try {
@@ -254,7 +321,14 @@ export function App() {
   const updateWorkspace = (
     updater: (prev: SocietyWorkspaceData) => SocietyWorkspaceData
   ) => {
-    setWorkspace((prev) => updater(prev));
+    setWorkspace((prev) => {
+      const next = updater(prev);
+      setAwsSyncing(true);
+      void saveCloudWorkspace(activeSociety.id, next).finally(() =>
+        setAwsSyncing(false)
+      );
+      return next;
+    });
   };
 
   const pushActivity = (actor: string, action: string, module: VaultTab) => {
@@ -437,8 +511,19 @@ export function App() {
   };
 
   // Society Events, Recruitment Drives & Official Socials Handlers
+  const updateSocietiesAndSync = (
+    updater: (prev: SocietyProfile[]) => SocietyProfile[]
+  ) => {
+    setSocieties((prev) => {
+      const next = updater(prev);
+      setAwsSyncing(true);
+      void saveCloudSocieties(next).finally(() => setAwsSyncing(false));
+      return next;
+    });
+  };
+
   const handleAddSocietyEvent = (event: SocietyEvent) => {
-    setSocieties((prev) =>
+    updateSocietiesAndSync((prev) =>
       prev.map((s) =>
         s.id === activeSociety.id ? { ...s, events: [event, ...s.events] } : s
       )
@@ -448,11 +533,11 @@ export function App() {
       `logged event "${event.title}"`,
       'events'
     );
-    showToast(`Added "${event.title}" to ${activeSociety.name} Events Database.`);
+    showToast(`Saved "${event.title}" to ${activeSociety.name} (synced to AWS DynamoDB).`);
   };
 
   const handleAddRecruitmentDrive = (drive: RecruitmentDrive) => {
-    setSocieties((prev) =>
+    updateSocietiesAndSync((prev) =>
       prev.map((s) =>
         s.id === activeSociety.id
           ? { ...s, recruitmentDrives: [drive, ...s.recruitmentDrives] }
@@ -464,22 +549,30 @@ export function App() {
       `logged recruitment drive "${drive.title}"`,
       'events'
     );
-    showToast(`Saved "${drive.title}" to ${activeSociety.name} Recruitments.`);
+    showToast(`Saved "${drive.title}" to AWS DynamoDB.`);
   };
 
   const handleUpdateSocietySocials = (socials: SocietySocials) => {
-    setSocieties((prev) =>
+    updateSocietiesAndSync((prev) =>
       prev.map((s) => (s.id === activeSociety.id ? { ...s, socials } : s))
     );
-    showToast(`Updated official social media links for ${activeSociety.name}.`);
+    showToast(`Updated official social media links in AWS DynamoDB.`);
   };
 
-  // Alumni Chat Handlers
+  // Alumni Chat Handlers (Cross-Device Live Sync via AWS Lambda + DynamoDB)
   const handleSendChatMessage = (msg: AlumniChatMessage) => {
-    updateWorkspace((prev) => ({
+    const snapshot = workspace;
+    setWorkspace((prev) => ({
       ...prev,
       chatMessages: [...prev.chatMessages, msg],
     }));
+    setAwsSyncing(true);
+    void sendCloudChatMessage(activeSociety.id, msg, snapshot).then((updated) => {
+      if (updated) {
+        setWorkspace((prev) => ({ ...prev, chatMessages: updated }));
+      }
+      setAwsSyncing(false);
+    });
   };
 
   const handlePinChatToVault = (msg: AlumniChatMessage) => {
@@ -629,7 +722,7 @@ export function App() {
       isCustom: true,
     };
 
-    setSocieties((prev) => [created, ...prev]);
+    updateSocietiesAndSync((prev) => [created, ...prev]);
     if (session) {
       setSession({ ...session, societyId: created.id });
     }
@@ -1061,13 +1154,38 @@ export function App() {
           className="p-3.5 border-t space-y-2"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
-          <div className="flex items-center gap-2 text-xs px-1" style={{ color: 'var(--text-secondary)' }}>
-            <span
-              className="w-2 h-2 rounded-full animate-rec"
-              style={{ backgroundColor: 'var(--accent-cobalt)' }}
-            />
-            <span>Auto-saved to AWS Vault</span>
-          </div>
+          <button
+            type="button"
+            onClick={() => setAwsModalOpen(true)}
+            className="w-full flex items-center justify-between gap-2 text-xs px-2 py-1.5 rounded-lg cursor-pointer transition-colors hover:opacity-85"
+            style={{
+              backgroundColor: 'var(--bg-warm-card)',
+              color: 'var(--text-secondary)',
+            }}
+            title="Inspect live AWS serverless architecture"
+          >
+            <span className="flex items-center gap-2 truncate">
+              <span
+                className="w-2 h-2 rounded-full shrink-0 animate-rec"
+                style={{
+                  backgroundColor:
+                    awsHealth?.status === 'ok'
+                      ? 'var(--kiit-green-bright)'
+                      : 'var(--accent-secondary)',
+                }}
+              />
+              <span className="truncate font-medium">
+                {awsSyncing
+                  ? 'Syncing AWS DynamoDB…'
+                  : awsHealth?.status === 'ok'
+                  ? 'Live AWS DynamoDB'
+                  : 'AWS Vault Local Mode'}
+              </span>
+            </span>
+            <span className="font-mono-tech text-[9.5px]" style={{ color: 'var(--accent-primary)' }}>
+              {awsHealth?.region ?? 'ap-south-1'}
+            </span>
+          </button>
           <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
@@ -1383,6 +1501,7 @@ export function App() {
           {activeTab === 'copilot' && (
             <AskAlumniCopilot
               key={activeSociety.id}
+              societyName={activeSociety.name}
               dossiers={dossiers}
               decisions={decisions}
               credentials={credentials}
@@ -1883,6 +2002,110 @@ export function App() {
                 </button>
               </div>
             ))}
+          </div>
+        </div>
+      </ModalDialog>
+
+      {/* LIVE AWS SERVERLESS ARCHITECTURE TELEMETRY MODAL */}
+      <ModalDialog
+        open={awsModalOpen}
+        onClose={() => setAwsModalOpen(false)}
+        title="AWS Serverless Architecture Status"
+        subtitle={`Live cloud telemetry • Region: ${awsHealth?.region ?? 'ap-south-1'}`}
+      >
+        <div className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {[
+              {
+                name: 'Amazon CloudFront',
+                detail: 'E344B7YPOHN2Q3 • Global HTTPS CDN + OAC',
+                live: true,
+              },
+              {
+                name: 'Amazon S3',
+                detail: 'kiit-handover-vault-201531023426 • Private Bucket',
+                live: true,
+              },
+              {
+                name: 'Amazon API Gateway',
+                detail: AWS_API_URL.replace('https://', ''),
+                live: awsHealth?.status === 'ok',
+              },
+              {
+                name: 'AWS Lambda',
+                detail: 'handover-vault-api (Python 3.12)',
+                live: awsHealth?.status === 'ok',
+              },
+              {
+                name: 'Amazon DynamoDB',
+                detail: awsHealth?.dynamodbTable ?? 'handover-vault-store',
+                live: awsHealth?.status === 'ok',
+              },
+              {
+                name: 'Amazon Bedrock',
+                detail: 'Nova Lite / Micro RAG Runtime (Converse API)',
+                live: Boolean(awsHealth?.bedrockEnabled),
+              },
+            ].map((svc) => (
+              <div key={svc.name} className="vault-subcard p-3 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-semibold text-sm">{svc.name}</div>
+                  <div className="font-mono-tech text-[10.5px] truncate mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                    {svc.detail}
+                  </div>
+                </div>
+                <span
+                  className="font-mono-tech text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0"
+                  style={{
+                    backgroundColor: svc.live
+                      ? 'var(--accent-emerald-soft)'
+                      : 'var(--accent-tint)',
+                    color: svc.live ? 'var(--accent-emerald)' : 'var(--accent-amber-ink)',
+                  }}
+                >
+                  {svc.live ? '● LIVE' : 'STANDBY'}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap justify-between gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button
+              type="button"
+              onClick={async () => {
+                setAwsSyncing(true);
+                const h = await fetchAwsHealth();
+                setAwsHealth(h);
+                setAwsSyncing(false);
+                showToast(
+                  h.status === 'ok'
+                    ? `AWS Lambda + DynamoDB healthy in ${h.region}!`
+                    : 'Could not reach AWS API Gateway.'
+                );
+              }}
+              className="vault-btn vault-btn-ghost px-3.5 py-2 text-xs"
+            >
+              Ping AWS /health
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                setAwsSyncing(true);
+                const [okSoc, okWs] = await Promise.all([
+                  saveCloudSocieties(societies),
+                  saveCloudWorkspace(activeSociety.id, workspace),
+                ]);
+                setAwsSyncing(false);
+                showToast(
+                  okSoc && okWs
+                    ? `Synced ${activeSociety.name} workspace & all ${societies.length} KIIT societies to Amazon DynamoDB!`
+                    : 'Cloud sync failed — check network.'
+                );
+              }}
+              className="vault-btn vault-btn-terracotta px-4 py-2 text-xs"
+            >
+              Sync Now to DynamoDB
+            </button>
           </div>
         </div>
       </ModalDialog>

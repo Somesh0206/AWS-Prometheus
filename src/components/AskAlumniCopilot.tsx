@@ -28,6 +28,7 @@ import {
 import { ModalDialog } from './ModalDialog';
 
 interface AskAlumniCopilotProps {
+  societyName?: string;
   dossiers: HandoverDossier[];
   decisions: DecisionNode[];
   credentials: CredentialAsset[];
@@ -45,6 +46,7 @@ const SUGGESTED_PROMPTS = [
 ];
 
 export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
+  societyName,
   dossiers,
   decisions,
   credentials,
@@ -117,6 +119,7 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
 
     const result = await generateAlumniRagAnswer({
       query: trimmed,
+      societyName,
       dossiers,
       decisions,
       credentials,
@@ -137,6 +140,7 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
         chunksScanned: result.chunksScanned,
         topScore: result.citations[0]?.score ?? 0,
         mode: result.mode,
+        modelId: result.modelId,
       },
     };
 
@@ -445,8 +449,9 @@ export const AskAlumniCopilot: React.FC<AskAlumniCopilotProps> = ({
                       {msg.citations && msg.citations.length > 0 && (
                         <div className="ai-provenance-box px-3 py-1.5 mb-3 text-[11px] font-semibold flex items-center gap-1.5">
                           <Sparkles className="w-3.5 h-3.5" />
-                          AWS Bedrock Synthesized Answer • Grounded in {msg.citations.length}{' '}
-                          Verified Club Records
+                          {msg.retrievalMeta?.mode === 'aws-bedrock'
+                            ? `Live AWS Bedrock (${msg.retrievalMeta.modelId ?? 'Nova'}) • Grounded in ${msg.citations.length} Verified Club Records`
+                            : `Vault RAG Synthesis (Bedrock-Ready) • Grounded in ${msg.citations.length} Verified Club Records`}
                         </div>
                       )}
 
