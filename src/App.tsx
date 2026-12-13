@@ -1052,8 +1052,8 @@ export function App() {
           style={{
             backgroundColor:
               theme === 'light'
-                ? 'rgba(250, 248, 245, 0.9)'
-                : 'rgba(18, 16, 14, 0.9)',
+                ? 'rgba(244, 250, 246, 0.9)'
+                : 'rgba(9, 19, 14, 0.9)',
             borderColor: 'var(--border-subtle)',
           }}
         >
@@ -1832,10 +1832,10 @@ export function App() {
           style={{
             backgroundColor: 'var(--espresso)',
             color: 'var(--bg-surface)',
-            borderColor: 'rgba(245, 158, 11, 0.45)',
+            borderColor: 'rgba(31, 193, 102, 0.55)',
           }}
         >
-          <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: '#F59E0B' }} />
+          <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: '#1FC166' }} />
           <span>{toast}</span>
           <button
             type="button"

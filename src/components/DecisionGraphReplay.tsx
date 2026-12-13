@@ -315,7 +315,7 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
                   if (chronological[idx]) setSelectedId(chronological[idx].id);
                 }}
                 aria-label="Timeline scrubber"
-                className="w-28 sm:w-40 cursor-pointer accent-[#D94E28]"
+                className="w-28 sm:w-40 cursor-pointer accent-[#0F9D4F]"
               />
               <span
                 className="font-mono-tech text-xs px-2.5 py-1 rounded-lg border"
@@ -449,7 +449,7 @@ export const DecisionGraphReplay: React.FC<DecisionGraphReplayProps> = ({
                     key={idx}
                     d={d}
                     fill="none"
-                    stroke={active ? '#F59E0B' : '#D6CEC2'}
+                    stroke={active ? '#1FC166' : 'var(--border-strong)'}
                     strokeWidth={active ? 3 : 1.6}
                     strokeOpacity={visible ? (active ? 0.95 : 0.7) : 0.14}
                     strokeDasharray={active ? '8 6' : undefined}

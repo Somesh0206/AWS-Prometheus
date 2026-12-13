@@ -2,72 +2,88 @@
 
 :root {
   color-scheme: light;
-  --bg-canvas: #FAF8F5;
+  /* Official KIIT University Brand Color Scheme (#1FC166 / #17D059 / Deep KIIT Forest) */
+  --kiit-green-bright: #1FC166;
+  --kiit-green-vivid: #17D059;
+  --kiit-green-deep: #0B2E1C;
+
+  --bg-canvas: #F4FAF6;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #F5F1EB;
-  --bg-warm-card: #FAF7F2;
-  --bg-inset: #EFEAE2;
-  --border-subtle: #E8E2D9;
-  --border-hairline: #E8E2D9;
-  --border-strong: #D6CEC2;
-  --accent-primary: #D94E28;
-  --accent-primary-hover: #B83D1C;
-  --accent-primary-soft: rgba(217, 78, 40, 0.1);
+  --bg-subtle: #EAF6EF;
+  --bg-warm-card: #F6FBF8;
+  --bg-inset: #E1F0E7;
+  --border-subtle: #D5E8DC;
+  --border-hairline: #D5E8DC;
+  --border-strong: #B4D7C1;
+
+  /* Primary KIIT Brand Green CTA (WCAG AA contrast with white text) */
+  --accent-primary: #0F9D4F;
+  --accent-primary-hover: #0B7D3E;
+  --accent-primary-soft: rgba(31, 193, 102, 0.13);
+
+  /* Amber strictly preserved for AWS Bedrock AI Provenance */
   --accent-secondary: #F59E0B;
   --accent-tint: #FEF3C7;
   --accent-amber-ink: #B45309;
-  --text-primary: #1C1917;
-  --text-secondary: #57534E;
-  --text-muted: #78716C;
-  /* Semantic supporting tones */
-  --espresso: #231D1A;
-  --accent-emerald: #15803D;
+
+  --text-primary: #0E1F16;
+  --text-secondary: #435D4E;
+  --text-muted: #688274;
+
+  /* Deep KIIT Forest Navy/Green for Active Pills & Brand Emblem */
+  --espresso: #0B2E1C;
+  --accent-emerald: #0E8A44;
   --accent-emerald-soft: #DCFCE7;
-  --accent-cobalt: #0369A1;
+  --accent-cobalt: #0284C7;
   --accent-cobalt-soft: #E0F2FE;
   --accent-rose: #BE123C;
   --accent-rose-soft: #FFE4E6;
-  --shadow-xs: 0 1px 2px rgba(28, 25, 23, 0.04);
-  --shadow-card: 0 2px 10px rgba(28, 25, 23, 0.04), 0 1px 2px rgba(28, 25, 23, 0.03);
-  --shadow-elevated: 0 10px 30px rgba(28, 25, 23, 0.07), 0 2px 6px rgba(28, 25, 23, 0.04);
-  --sidebar-bg: linear-gradient(180deg, #FFFFFF 0%, #FAF8FE 55%, #EFF3FA 100%);
+
+  --shadow-xs: 0 1px 2px rgba(11, 46, 28, 0.05);
+  --shadow-card: 0 2px 12px rgba(11, 46, 28, 0.05), 0 1px 2px rgba(11, 46, 28, 0.03);
+  --shadow-elevated: 0 12px 32px rgba(11, 46, 28, 0.09), 0 2px 6px rgba(11, 46, 28, 0.04);
+  --sidebar-bg: linear-gradient(180deg, #FFFFFF 0%, #F4FCF7 58%, #E5F6EC 100%);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-canvas: #12100E;
-  --bg-surface: #1C1917;
-  --bg-subtle: #26211E;
-  --bg-warm-card: #221E1B;
-  --bg-inset: #2E2824;
-  --border-subtle: #342E2A;
-  --border-hairline: #342E2A;
-  --border-strong: #4D453E;
-  --accent-primary: #E8623C;
-  --accent-primary-hover: #D94E28;
-  --accent-primary-soft: rgba(232, 98, 60, 0.18);
+  --kiit-green-bright: #1FC166;
+  --kiit-green-vivid: #17D059;
+  --kiit-green-deep: #0B2E1C;
+
+  --bg-canvas: #09130E;
+  --bg-surface: #112019;
+  --bg-subtle: #182C22;
+  --bg-warm-card: #14261D;
+  --bg-inset: #1E362A;
+  --border-subtle: #233E30;
+  --border-hairline: #233E30;
+  --border-strong: #325945;
+
+  --accent-primary: #17A856;
+  --accent-primary-hover: #1FC166;
+  --accent-primary-soft: rgba(31, 193, 102, 0.18);
+
   --accent-secondary: #F59E0B;
   --accent-tint: rgba(245, 158, 11, 0.16);
   --accent-amber-ink: #FCD34D;
-  --text-primary: #FAF8F5;
-  --text-secondary: #C4BEB6;
-  --text-muted: #938C84;
-  --espresso: #F5F1EB;
-  --accent-emerald: #4ADE80;
-  --accent-emerald-soft: rgba(74, 222, 128, 0.15);
+
+  --text-primary: #EFFAF3;
+  --text-secondary: #B2CBB9;
+  --text-muted: #7F9E8B;
+
+  --espresso: #E7F8EE;
+  --accent-emerald: #34D37B;
+  --accent-emerald-soft: rgba(31, 193, 102, 0.18);
   --accent-cobalt: #38BDF8;
   --accent-cobalt-soft: rgba(56, 189, 248, 0.15);
   --accent-rose: #FB7185;
   --accent-rose-soft: rgba(251, 113, 133, 0.16);
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.32);
-  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.5);
-  --sidebar-bg: linear-gradient(180deg, #1A1715 0%, #161419 100%);
-}
 
-html,
-body {
-  transition: background-color 220ms ease, color 220ms ease;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.36);
+  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --sidebar-bg: linear-gradient(180deg, #0E1C15 0%, #0A1610 100%);
 }
 
 * {
@@ -83,6 +99,7 @@ body {
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
+  transition: background-color 220ms ease, color 220ms ease;
 }
 
 .font-editorial {
@@ -93,18 +110,18 @@ body {
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
-/* Soft Warm Ambient Backdrop */
+/* KIIT Fresh Botanical Ambient Backdrop */
 .vault-canvas {
   background-color: var(--bg-canvas);
   background-image: radial-gradient(
-      circle at 92% 10%,
-      rgba(245, 158, 11, 0.05) 0%,
-      transparent 42%
+      circle at 92% 8%,
+      rgba(31, 193, 102, 0.08) 0%,
+      transparent 44%
     ),
     radial-gradient(
-      circle at 12% 88%,
-      rgba(217, 78, 40, 0.04) 0%,
-      transparent 40%
+      circle at 10% 90%,
+      rgba(23, 208, 89, 0.06) 0%,
+      transparent 42%
     );
 }
 
@@ -112,7 +129,7 @@ body {
   background: var(--sidebar-bg);
 }
 
-/* Clean Elevated Warm Surfaces */
+/* Clean Elevated KIIT Surfaces */
 .vault-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
@@ -122,7 +139,7 @@ body {
 }
 
 .vault-card-interactive:hover {
-  border-color: var(--border-strong);
+  border-color: var(--kiit-green-bright);
   box-shadow: var(--shadow-elevated);
   transform: translateY(-2px);
 }
@@ -137,7 +154,7 @@ body {
 /* AI Provenance — Soft Amber Gold (#FEF3C7 bg + #B45309 ink) */
 .ai-provenance-box {
   background-color: var(--accent-tint);
-  border: 1px solid rgba(245, 158, 11, 0.35);
+  border: 1px solid rgba(245, 158, 11, 0.38);
   color: var(--accent-amber-ink);
   border-radius: 12px;
 }
@@ -167,7 +184,7 @@ body {
   border-color: var(--accent-secondary);
 }
 
-/* Buttons — Terracotta Strictly Reserved for Primary Workflow CTA */
+/* Buttons — Official KIIT Green Primary CTA */
 .vault-btn {
   display: inline-flex;
   align-items: center;
@@ -197,21 +214,21 @@ body {
   cursor: not-allowed;
 }
 
-/* Primary Terracotta CTA (#D94E28 -> #B83D1C) */
+/* Primary KIIT Green CTA */
 .vault-btn-terracotta {
   background-color: var(--accent-primary);
   color: #ffffff;
   border-color: var(--accent-primary);
-  box-shadow: 0 4px 12px rgba(217, 78, 40, 0.24);
+  box-shadow: 0 4px 14px rgba(31, 193, 102, 0.28);
 }
 
 .vault-btn-terracotta:hover:not(:disabled) {
   background-color: var(--accent-primary-hover);
   border-color: var(--accent-primary-hover);
-  box-shadow: 0 6px 18px rgba(217, 78, 40, 0.32);
+  box-shadow: 0 6px 20px rgba(31, 193, 102, 0.36);
 }
 
-/* Secondary Neutral Ink CTA (for non-primary actions so Terracotta stays rare) */
+/* Secondary Deep KIIT Forest Ink CTA */
 .vault-btn-ink {
   background-color: var(--espresso);
   color: var(--bg-surface);
@@ -220,7 +237,7 @@ body {
 
 .vault-btn-ink:hover:not(:disabled) {
   opacity: 0.92;
-  box-shadow: 0 4px 12px rgba(28, 25, 23, 0.16);
+  box-shadow: 0 4px 12px rgba(11, 46, 28, 0.18);
 }
 
 .vault-btn-ghost {
@@ -246,18 +263,18 @@ body {
 .vault-input:focus {
   outline: none;
   background-color: var(--bg-surface);
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 3px rgba(217, 78, 40, 0.12);
+  border-color: var(--kiit-green-bright);
+  box-shadow: 0 0 0 3px rgba(31, 193, 102, 0.18);
 }
 
-/* Native <dialog> styling per modern-web-guidance */
+/* Native <dialog> styling */
 dialog.vault-dialog {
   padding: 0;
   border: 1px solid var(--border-subtle);
   border-radius: 18px;
   background-color: var(--bg-surface);
   color: var(--text-primary);
-  box-shadow: 0 24px 64px rgba(28, 25, 23, 0.22);
+  box-shadow: 0 24px 64px rgba(11, 46, 28, 0.24);
   max-width: min(740px, calc(100vw - 2rem));
   width: 100%;
   max-height: min(88vh, 840px);
@@ -267,7 +284,7 @@ dialog.vault-dialog {
 }
 
 dialog.vault-dialog::backdrop {
-  background-color: rgba(28, 25, 23, 0.44);
+  background-color: rgba(9, 19, 14, 0.48);
   backdrop-filter: blur(5px);
 }
 
@@ -329,12 +346,12 @@ dialog.vault-dialog::backdrop {
   0% {
     opacity: 0;
     transform: translateX(-10px) scale(0.94);
-    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45);
+    box-shadow: 0 0 0 0 rgba(31, 193, 102, 0.45);
   }
   60% {
     opacity: 1;
     transform: translateX(2px) scale(1.015);
-    box-shadow: 0 0 0 6px rgba(245, 158, 11, 0);
+    box-shadow: 0 0 0 6px rgba(31, 193, 102, 0);
   }
   100% {
     opacity: 1;
@@ -384,13 +401,13 @@ dialog.vault-dialog::backdrop {
 
 @keyframes spotlight-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55);
+    box-shadow: 0 0 0 0 rgba(31, 193, 102, 0.55);
   }
   70% {
-    box-shadow: 0 0 0 10px rgba(245, 158, 11, 0);
+    box-shadow: 0 0 0 10px rgba(31, 193, 102, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+    box-shadow: 0 0 0 0 rgba(31, 193, 102, 0);
   }
 }
 
@@ -487,7 +504,7 @@ dialog.vault-dialog::backdrop {
   animation: toast-slide 280ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Custom thin warm scrollbars */
+/* Custom thin KIIT scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -503,7 +520,7 @@ dialog.vault-dialog::backdrop {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--text-muted);
+  background: var(--kiit-green-bright);
 }
 
 @media (prefers-reduced-motion: reduce) {

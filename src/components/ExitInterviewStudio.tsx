@@ -1085,7 +1085,7 @@ export const ExitInterviewStudio: React.FC<ExitInterviewStudioProps> = ({
                   color: isListening ? '#ffffff' : 'var(--accent-primary)',
                   borderColor: isListening
                     ? 'var(--accent-primary)'
-                    : 'rgba(217, 78, 40, 0.22)',
+                    : 'rgba(31, 193, 102, 0.28)',
                 }}
               >
                 {isListening ? (

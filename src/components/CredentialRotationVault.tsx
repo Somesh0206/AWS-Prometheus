@@ -402,8 +402,8 @@ export const CredentialRotationVault: React.FC<CredentialRotationVaultProps> = (
                 className="pointer-events-none absolute inset-x-0 h-1.5 animate-scan-beam"
                 style={{
                   background:
-                    'linear-gradient(90deg, transparent, #D94E28, #F59E0B, #D94E28, transparent)',
-                  boxShadow: '0 0 18px 4px rgba(217, 78, 40, 0.45)',
+                    'linear-gradient(90deg, transparent, #1FC166, #17D059, #1FC166, transparent)',
+                  boxShadow: '0 0 18px 4px rgba(31, 193, 102, 0.45)',
                 }}
               />
             )}
