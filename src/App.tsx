@@ -3,17 +3,22 @@ import {
   Archive,
   ArrowRight,
   BookOpen,
+  Building2,
   CheckCircle2,
   GitBranch,
   GraduationCap,
   HelpCircle,
   KeyRound,
+  Lock,
+  LogOut,
   Menu,
   MessageSquareText,
   Mic,
   Moon,
+  Plus,
   RotateCcw,
   Search,
+  ShieldCheck,
   Sparkles,
   Sun,
   X,
@@ -22,31 +27,32 @@ import { AskAlumniCopilot } from './components/AskAlumniCopilot';
 import { CredentialRotationVault } from './components/CredentialRotationVault';
 import { DecisionGraphReplay } from './components/DecisionGraphReplay';
 import { ExitInterviewStudio } from './components/ExitInterviewStudio';
+import { LoginPortal } from './components/LoginPortal';
 import { ModalDialog } from './components/ModalDialog';
 import { VaultOverview } from './components/VaultOverview';
 import {
-  SEED_ACTIVITIES,
-  SEED_CREDENTIALS,
-  SEED_DECISION_NODES,
-  SEED_DOSSIERS,
-} from './data/seedData';
+  buildSocietySeedData,
+  KIIT_SOCIETIES,
+  SOCIETY_CATEGORIES,
+} from './data/kiitSocieties';
 import {
   ActivityEvent,
+  AuthSession,
   CredentialAsset,
   DecisionNode,
   HandoverDossier,
+  SocietyCategory,
+  SocietyProfile,
   VaultTab,
 } from './types/vault';
 
-const STORAGE_KEYS = {
-  dossiers: 'hv_dossiers_v2',
-  decisions: 'hv_decisions_v2',
-  credentials: 'hv_credentials_v2',
-  activities: 'hv_activities_v2',
-  theme: 'hv_theme_v2',
+const GLOBAL_KEYS = {
+  theme: 'hv_theme_v3',
+  societies: 'hv_kiit_societies_v1',
+  session: 'hv_auth_session_v1',
 };
 
-function loadState<T>(key: string, fallback: T): T {
+function loadJson<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return fallback;
@@ -56,23 +62,48 @@ function loadState<T>(key: string, fallback: T): T {
   }
 }
 
+interface SocietyWorkspaceData {
+  dossiers: HandoverDossier[];
+  decisions: DecisionNode[];
+  credentials: CredentialAsset[];
+  activities: ActivityEvent[];
+}
+
+function loadSocietyWorkspace(society: SocietyProfile): SocietyWorkspaceData {
+  const storageKey = `hv_workspace_${society.id}_v1`;
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (raw) {
+      return JSON.parse(raw) as SocietyWorkspaceData;
+    }
+  } catch {
+    // fall through to seed
+  }
+  return buildSocietySeedData(society);
+}
+
 export function App() {
-  // Default to Exit Interview matching the primary template showcase
-  const [activeTab, setActiveTab] = useState<VaultTab>('interview');
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
-    loadState<'light' | 'dark'>(STORAGE_KEYS.theme, 'light')
+    loadJson<'light' | 'dark'>(GLOBAL_KEYS.theme, 'light')
   );
-  const [dossiers, setDossiers] = useState<HandoverDossier[]>(() =>
-    loadState(STORAGE_KEYS.dossiers, SEED_DOSSIERS)
+  const [societies, setSocieties] = useState<SocietyProfile[]>(() =>
+    loadJson<SocietyProfile[]>(GLOBAL_KEYS.societies, KIIT_SOCIETIES)
   );
-  const [decisions, setDecisions] = useState<DecisionNode[]>(() =>
-    loadState(STORAGE_KEYS.decisions, SEED_DECISION_NODES)
+  const [session, setSession] = useState<AuthSession | null>(() =>
+    loadJson<AuthSession | null>(GLOBAL_KEYS.session, null)
   );
-  const [credentials, setCredentials] = useState<CredentialAsset[]>(() =>
-    loadState(STORAGE_KEYS.credentials, SEED_CREDENTIALS)
+  const [loginDefaultTab, setLoginDefaultTab] = useState<'society' | 'admin'>(
+    'society'
   );
-  const [activities, setActivities] = useState<ActivityEvent[]>(() =>
-    loadState(STORAGE_KEYS.activities, SEED_ACTIVITIES)
+
+  const activeSociety = useMemo(() => {
+    const id = session?.societyId ?? societies[0]?.id ?? 'konnexions';
+    return societies.find((s) => s.id === id) ?? societies[0];
+  }, [societies, session?.societyId]);
+
+  const [activeTab, setActiveTab] = useState<VaultTab>('interview');
+  const [workspace, setWorkspace] = useState<SocietyWorkspaceData>(() =>
+    loadSocietyWorkspace(activeSociety)
   );
 
   const [pendingCopilotPrompt, setPendingCopilotPrompt] = useState<string | null>(
@@ -81,32 +112,76 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [howItWorksOpen, setHowItWorksOpen] = useState<boolean>(false);
-  const [committeeModalOpen, setCommitteeModalOpen] = useState<boolean>(false);
+  const [societyDirectoryOpen, setSocietyDirectoryOpen] = useState<boolean>(false);
+  const [directorySearch, setDirectorySearch] = useState<string>('');
+  const [addSocietyOpen, setAddSocietyOpen] = useState<boolean>(false);
+  const [adminLockedModalOpen, setAdminLockedModalOpen] = useState<boolean>(false);
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
 
+  // Add New Society (Admin Only) Form State
+  const [newSocName, setNewSocName] = useState('');
+  const [newSocShort, setNewSocShort] = useState('');
+  const [newSocCategory, setNewSocCategory] = useState<SocietyCategory>(
+    'Technical & Innovation'
+  );
+  const [newSocTagline, setNewSocTagline] = useState('');
+  const [newSocEmail, setNewSocEmail] = useState('');
+  const [newSocPasscode, setNewSocPasscode] = useState('');
+  const [newSocEstablished, setNewSocEstablished] = useState('2026');
+
+  // Sync theme to document root
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     try {
-      localStorage.setItem(STORAGE_KEYS.theme, JSON.stringify(theme));
+      localStorage.setItem(GLOBAL_KEYS.theme, JSON.stringify(theme));
     } catch {
-      // ignore storage errors
+      // ignore
     }
   }, [theme]);
 
+  // Persist societies list & auth session
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS.dossiers, JSON.stringify(dossiers));
-      localStorage.setItem(STORAGE_KEYS.decisions, JSON.stringify(decisions));
-      localStorage.setItem(STORAGE_KEYS.credentials, JSON.stringify(credentials));
-      localStorage.setItem(STORAGE_KEYS.activities, JSON.stringify(activities));
+      localStorage.setItem(GLOBAL_KEYS.societies, JSON.stringify(societies));
     } catch {
-      // ignore quota errors
+      // ignore
     }
-  }, [dossiers, decisions, credentials, activities]);
+  }, [societies]);
 
   useEffect(() => {
+    try {
+      if (session) {
+        localStorage.setItem(GLOBAL_KEYS.session, JSON.stringify(session));
+      } else {
+        localStorage.removeItem(GLOBAL_KEYS.session);
+      }
+    } catch {
+      // ignore
+    }
+  }, [session]);
+
+  // Reload society workspace whenever activeSociety changes
+  useEffect(() => {
+    setWorkspace(loadSocietyWorkspace(activeSociety));
+  }, [activeSociety.id]);
+
+  // Persist active society workspace
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        `hv_workspace_${activeSociety.id}_v1`,
+        JSON.stringify(workspace)
+      );
+    } catch {
+      // ignore
+    }
+  }, [workspace, activeSociety.id]);
+
+  // Cmd+K / Ctrl+K shortcut
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!session) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSearchOpen((prev) => !prev);
@@ -114,32 +189,54 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [session]);
 
   const showToast = (msg: string) => setToast(msg);
 
   useEffect(() => {
     if (!toast) return;
-    const t = window.setTimeout(() => setToast(null), 3800);
+    const t = window.setTimeout(() => setToast(null), 4000);
     return () => window.clearTimeout(t);
   }, [toast]);
 
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next = prev === 'light' ? 'dark' : 'light';
+      showToast(
+        next === 'dark'
+          ? 'Switched to Dark Mode.'
+          : 'Switched to Warm Light Mode (Projector-Ready).'
+      );
+      return next;
+    });
+  };
+
+  const { dossiers, decisions, credentials, activities } = workspace;
+  const isAdmin = session?.mode === 'admin';
+
+  const updateWorkspace = (
+    updater: (prev: SocietyWorkspaceData) => SocietyWorkspaceData
+  ) => {
+    setWorkspace((prev) => updater(prev));
+  };
+
   const pushActivity = (actor: string, action: string, module: VaultTab) => {
-    setActivities((prev) => [
-      {
-        id: `act-${Date.now()}`,
-        timestamp: 'Just now',
-        actor,
-        action,
-        module,
-      },
-      ...prev.slice(0, 14),
-    ]);
+    updateWorkspace((prev) => ({
+      ...prev,
+      activities: [
+        {
+          id: `act-${Date.now()}`,
+          timestamp: 'Just now',
+          actor,
+          action,
+          module,
+        },
+        ...prev.activities.slice(0, 14),
+      ],
+    }));
   };
 
   const handlePublishDossier = (newDossier: HandoverDossier) => {
-    setDossiers((prev) => [newDossier, ...prev]);
-
     const linkedNode: DecisionNode = {
       id: `dec-exit-${Date.now()}`,
       title: `${newDossier.leadName} Handover (${newDossier.role.split(' ')[0]})`,
@@ -151,18 +248,18 @@ export function App() {
         ? 'sponsorship'
         : 'events',
       outcome: 'succeeded',
-      owner: newDossier.leadName,
+      owner: `${newDossier.leadName} (${activeSociety.shortName})`,
       budgetPlanned: 'Exit Handover',
       budgetActual: `${newDossier.durationMinutes}m Sealed`,
       summary: newDossier.summary,
-      whatWasTried: `Conducted guided AI Exit Interview for ${newDossier.role}.`,
+      whatWasTried: `Conducted guided AI Exit Interview for ${activeSociety.name}.`,
       whatHappened: `Compiled playbook ${newDossier.code} with ${newDossier.vendors.length} vendors and ${newDossier.tribalWisdom.length} tips.`,
       whyItHappened: 'Captured senior knowledge before graduation.',
       playbookRule:
         newDossier.tribalWisdom[0] ??
         newDossier.pitfalls[0] ??
         'Follow verified senior playbook checklist.',
-      parentIds: [decisions[decisions.length - 1]?.id ?? 'dec-2026-sla-engine'],
+      parentIds: [decisions[decisions.length - 1]?.id ?? ''],
       x: 845,
       y: 195,
       artifacts: [
@@ -175,10 +272,9 @@ export function App() {
         },
       ],
     };
-    setDecisions((prev) => [...prev, linkedNode]);
 
-    if (newDossier.secretPointers.length > 0) {
-      const autoCreds: CredentialAsset[] = newDossier.secretPointers.map((ptr, idx) => ({
+    const autoCreds: CredentialAsset[] = newDossier.secretPointers.map(
+      (ptr, idx) => ({
         id: `cred-exit-${Date.now()}-${idx}`,
         name: `Handover Account Flag (${newDossier.leadName})`,
         platform: ptr.toLowerCase().includes('github')
@@ -189,41 +285,55 @@ export function App() {
           ? 'Social Handles'
           : 'Cloud & Hosting',
         currentOwner: newDossier.leadName,
-        incomingOwner: 'Incoming 2026 Council Lead',
+        incomingOwner: `Incoming ${activeSociety.shortName} Lead`,
         riskLevel: 'high',
         status: 'pending',
         findingNote: ptr,
         rotationSteps: [
           `Coordinate with ${newDossier.leadName} to transfer access referenced in ${newDossier.code}`,
-          'Bind 2FA and recovery credentials to official club email',
+          `Bind 2FA and recovery credentials to ${activeSociety.coordinatorEmail}`,
           'Mark rotated in Shared Accounts to stamp verification hash',
         ],
         lastUpdated: newDossier.completedAt,
-      }));
-      setCredentials((prev) => [...autoCreds, ...prev]);
-    }
-
-    pushActivity(
-      newDossier.leadName,
-      `sealed playbook ${newDossier.code} (synced across Vault)`,
-      'interview'
+      })
     );
+
+    updateWorkspace((prev) => ({
+      dossiers: [newDossier, ...prev.dossiers],
+      decisions: [...prev.decisions, linkedNode],
+      credentials: [...autoCreds, ...prev.credentials],
+      activities: [
+        {
+          id: `act-${Date.now()}`,
+          timestamp: 'Just now',
+          actor: newDossier.leadName,
+          action: `sealed ${newDossier.code} into ${activeSociety.shortName} Vault`,
+          module: 'interview',
+        },
+        ...prev.activities.slice(0, 14),
+      ],
+    }));
+
     showToast(
-      `Sealed ${newDossier.code}! Auto-synced to Past Decisions, Shared Accounts & Ask Past Leads.`
+      `Sealed ${newDossier.code} for ${activeSociety.name}! Synced across Graph, Accounts & Alumni RAG.`
     );
   };
 
   const handleAddDecisionNode = (node: DecisionNode) => {
-    setDecisions((prev) => [...prev, node]);
+    updateWorkspace((prev) => ({
+      ...prev,
+      decisions: [...prev.decisions, node],
+    }));
     pushActivity(node.owner, `logged "${node.title}" to Past Decisions`, 'graph');
-    showToast(`Added "${node.title}" to Past Decisions & Ask Past Leads.`);
+    showToast(`Added "${node.title}" to ${activeSociety.shortName} Past Decisions.`);
   };
 
   const handleToggleRotateCredential = (id: string) => {
     let label = '';
     let nowRotated = false;
-    setCredentials((prev) =>
-      prev.map((c) => {
+    updateWorkspace((prev) => ({
+      ...prev,
+      credentials: prev.credentials.map((c) => {
         if (c.id !== id) return c;
         label = c.name;
         if (c.status === 'rotated') {
@@ -245,8 +355,8 @@ export function App() {
           auditHash: hash,
           lastUpdated: new Date().toISOString().slice(0, 10),
         };
-      })
-    );
+      }),
+    }));
     if (label) {
       pushActivity(
         'Shared Accounts',
@@ -262,7 +372,10 @@ export function App() {
   };
 
   const handleAddCredentials = (items: CredentialAsset[]) => {
-    setCredentials((prev) => [...items, ...prev]);
+    updateWorkspace((prev) => ({
+      ...prev,
+      credentials: [...items, ...prev.credentials],
+    }));
     pushActivity(
       'Secret Scanner',
       `queued ${items.length} account transfer${items.length > 1 ? 's' : ''}`,
@@ -271,9 +384,12 @@ export function App() {
   };
 
   const handleUpdateCredentialOwner = (id: string, incomingOwner: string) => {
-    setCredentials((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, incomingOwner } : c))
-    );
+    updateWorkspace((prev) => ({
+      ...prev,
+      credentials: prev.credentials.map((c) =>
+        c.id === id ? { ...c, incomingOwner } : c
+      ),
+    }));
     showToast(`Reassigned incoming owner to ${incomingOwner}.`);
   };
 
@@ -282,16 +398,104 @@ export function App() {
     setActiveTab('copilot');
   };
 
-  const handleResetDemoData = () => {
-    setDossiers(SEED_DOSSIERS);
-    setDecisions(SEED_DECISION_NODES);
-    setCredentials(SEED_CREDENTIALS);
-    setActivities(SEED_ACTIVITIES);
-    setCommitteeModalOpen(false);
-    showToast('Restored clean Cultural Fest Committee 2025–26 demo dataset.');
+  const handleResetSocietyData = () => {
+    const fresh = buildSocietySeedData(activeSociety);
+    setWorkspace(fresh);
+    setSocietyDirectoryOpen(false);
+    showToast(`Restored clean demo dataset for ${activeSociety.name}.`);
+  };
+
+  // ADMIN-ONLY: Create & Register New KIIT University Society
+  const handleCreateSociety = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAdmin) {
+      setAddSocietyOpen(false);
+      setAdminLockedModalOpen(true);
+      return;
+    }
+
+    const cleanName = newSocName.trim();
+    if (!cleanName) return;
+
+    const slug = cleanName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    const uniqueId = societies.some((s) => s.id === slug)
+      ? `${slug}-${Date.now().toString().slice(-3)}`
+      : slug;
+    const shortCode =
+      newSocShort.trim().toUpperCase() ||
+      cleanName
+        .split(/\s+/)
+        .map((w) => w[0])
+        .join('')
+        .toUpperCase()
+        .slice(0, 5);
+    const passcode =
+      newSocPasscode.trim().toUpperCase() || `${shortCode}-2026`;
+
+    const created: SocietyProfile = {
+      id: uniqueId,
+      name: cleanName,
+      shortName: shortCode,
+      category: newSocCategory,
+      tagline:
+        newSocTagline.trim() ||
+        `Official ${newSocCategory} Society at KIIT University`,
+      passcode,
+      coordinatorEmail:
+        newSocEmail.trim() || `${uniqueId.replace(/-/g, '')}@kiit.ac.in`,
+      memberCount: 50,
+      established: newSocEstablished.trim() || '2026',
+      isCustom: true,
+    };
+
+    setSocieties((prev) => [created, ...prev]);
+    if (session) {
+      setSession({ ...session, societyId: created.id });
+    }
+    setAddSocietyOpen(false);
+    setSocietyDirectoryOpen(false);
+    setNewSocName('');
+    setNewSocShort('');
+    setNewSocTagline('');
+    setNewSocEmail('');
+    setNewSocPasscode('');
+    showToast(
+      `Admin added "${created.name}" (${created.passcode}) to KIIT University Directory!`
+    );
+  };
+
+  const handleOpenAddSociety = () => {
+    if (isAdmin) {
+      setAddSocietyOpen(true);
+    } else {
+      setAdminLockedModalOpen(true);
+    }
+  };
+
+  const handleSignOut = (defaultTab: 'society' | 'admin' = 'society') => {
+    setLoginDefaultTab(defaultTab);
+    setSession(null);
+    setSocietyDirectoryOpen(false);
+    setAdminLockedModalOpen(false);
+    setMobileNavOpen(false);
   };
 
   const exposedCount = credentials.filter((c) => c.status === 'exposed').length;
+
+  const filteredDirectory = useMemo(() => {
+    const q = directorySearch.trim().toLowerCase();
+    if (!q) return societies;
+    return societies.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        s.shortName.toLowerCase().includes(q) ||
+        s.category.toLowerCase().includes(q) ||
+        s.tagline.toLowerCase().includes(q)
+    );
+  }, [societies, directorySearch]);
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -345,6 +549,27 @@ export function App() {
 
     return results.slice(0, 10);
   }, [searchQuery, dossiers, decisions, credentials]);
+
+  // If unauthenticated, show the KIIT University Society & Admin Login Portal
+  if (!session) {
+    return (
+      <LoginPortal
+        societies={societies}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        initialTab={loginDefaultTab}
+        onLogin={(newSession) => {
+          setSession(newSession);
+          const soc = societies.find((s) => s.id === newSession.societyId);
+          showToast(
+            newSession.mode === 'admin'
+              ? `Signed in as KSAC Super Admin — full society provisioning enabled.`
+              : `Welcome, ${newSession.userName}! Entered ${soc?.name ?? 'Society'} Vault.`
+          );
+        }}
+      />
+    );
+  }
 
   const navItems: {
     id: VaultTab;
@@ -404,25 +629,25 @@ export function App() {
     }
     if (tone === 'rose') {
       return {
-        backgroundColor: active ? 'rgba(255,255,255,0.18)' : 'var(--accent-rose-soft)',
+        backgroundColor: active ? 'var(--accent-rose)' : 'var(--accent-rose-soft)',
         color: active ? '#ffffff' : 'var(--accent-rose)',
       };
     }
     return {
-      backgroundColor: active ? 'rgba(255,255,255,0.18)' : 'var(--accent-tint)',
-      color: active ? '#ffffff' : 'var(--accent-amber-ink)',
+      backgroundColor: active ? 'var(--accent-secondary)' : 'var(--accent-tint)',
+      color: active ? '#1C1917' : 'var(--accent-amber-ink)',
     };
   };
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row vault-canvas">
-      {/* LEFT SIDEBAR — Matches Uploaded Template */}
+      {/* LEFT SIDEBAR */}
       <aside
         className="hidden lg:flex lg:flex-col lg:w-64 shrink-0 border-r sticky top-0 h-screen sidebar-surface"
         style={{ borderColor: 'var(--border-subtle)' }}
       >
         {/* Brand Header */}
-        <div className="px-5 pt-5 pb-4">
+        <div className="px-5 pt-5 pb-3">
           <button
             type="button"
             onClick={() => setActiveTab('overview')}
@@ -445,14 +670,46 @@ export function App() {
                 className="text-[11px] font-medium mt-1"
                 style={{ color: 'var(--accent-primary)' }}
               >
-                Campus Club Memory
+                KIIT Campus Memory
               </div>
             </div>
           </button>
         </div>
 
+        {/* Active Signed-In Society Identity Pill */}
+        <div className="px-3 pb-2">
+          <button
+            type="button"
+            onClick={() => setSocietyDirectoryOpen(true)}
+            className="w-full text-left vault-subcard p-2.5 flex items-center justify-between gap-2 cursor-pointer hover:opacity-90"
+          >
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span
+                  className="font-mono-tech text-[9.5px] font-bold px-1.5 py-0.5 rounded"
+                  style={{
+                    backgroundColor: isAdmin
+                      ? 'var(--accent-primary)'
+                      : 'var(--accent-tint)',
+                    color: isAdmin ? '#ffffff' : 'var(--accent-amber-ink)',
+                  }}
+                >
+                  {isAdmin ? 'ADMIN' : activeSociety.shortName}
+                </span>
+                <span className="text-xs font-semibold truncate">
+                  {activeSociety.name}
+                </span>
+              </div>
+              <div className="text-[10.5px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                {session.userName} • {session.userTitle}
+              </div>
+            </div>
+            <Building2 className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
+          </button>
+        </div>
+
         {/* Navigation Links */}
-        <nav className="px-3 py-2 flex-1 space-y-1 overflow-y-auto" aria-label="Main navigation">
+        <nav className="px-3 py-1.5 flex-1 space-y-1 overflow-y-auto" aria-label="Main navigation">
           {navItems.map((item) => {
             const active = activeTab === item.id;
             return (
@@ -483,7 +740,8 @@ export function App() {
                     <div
                       className="text-[11px] truncate"
                       style={{
-                        color: active ? 'rgba(255,255,255,0.72)' : 'var(--text-muted)',
+                        color: active ? 'var(--bg-surface)' : 'var(--text-muted)',
+                        opacity: active ? 0.78 : 1,
                       }}
                     >
                       {item.subtitle}
@@ -501,11 +759,35 @@ export function App() {
               </button>
             );
           })}
+
+          {/* Admin-Only Add New Society Action */}
+          <div className="pt-2 mt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button
+              type="button"
+              onClick={handleOpenAddSociety}
+              className="w-full text-left px-3 py-2 rounded-xl border transition-all flex items-center justify-between gap-2 text-xs font-semibold cursor-pointer"
+              style={{
+                backgroundColor: isAdmin ? 'var(--accent-tint)' : 'var(--bg-warm-card)',
+                borderColor: isAdmin
+                  ? 'rgba(245, 158, 11, 0.45)'
+                  : 'var(--border-subtle)',
+                color: isAdmin ? 'var(--accent-amber-ink)' : 'var(--text-muted)',
+              }}
+            >
+              <span className="flex items-center gap-2">
+                {isAdmin ? <Plus className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                Add New Society
+              </span>
+              <span className="font-mono-tech text-[9.5px] uppercase">
+                {isAdmin ? 'Admin' : 'Locked'}
+              </span>
+            </button>
+          </div>
         </nav>
 
-        {/* Bottom Status + Switch Theme Footer matching template */}
+        {/* Bottom Status + Dark Mode + Sign Out Footer */}
         <div
-          className="p-4 border-t space-y-2.5"
+          className="p-3.5 border-t space-y-2"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
           <div className="flex items-center gap-2 text-xs px-1" style={{ color: 'var(--text-secondary)' }}>
@@ -515,36 +797,46 @@ export function App() {
             />
             <span>Auto-saved to AWS Vault</span>
           </div>
-          <button
-            type="button"
-            onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-            className="vault-btn vault-btn-ghost w-full py-2 text-xs"
-          >
-            {theme === 'light' ? (
-              <>
-                <Moon className="w-3.5 h-3.5" />
-                Switch Theme
-              </>
-            ) : (
-              <>
-                <Sun className="w-3.5 h-3.5" />
-                Light Mode (Projector)
-              </>
-            )}
-          </button>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="vault-btn vault-btn-ghost py-2 text-xs"
+            >
+              {theme === 'light' ? (
+                <>
+                  <Moon className="w-3.5 h-3.5" />
+                  Dark
+                </>
+              ) : (
+                <>
+                  <Sun className="w-3.5 h-3.5" style={{ color: 'var(--accent-secondary)' }} />
+                  Light
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSignOut('society')}
+              className="vault-btn vault-btn-ghost py-2 text-xs"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Sign Out
+            </button>
+          </div>
         </div>
       </aside>
 
       {/* MAIN SHELL */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* TOP HEADER BAR — Matches Uploaded Template */}
+        {/* TOP HEADER BAR */}
         <header
           className="sticky top-0 z-20 px-4 sm:px-7 py-3 border-b backdrop-blur-md flex items-center justify-between gap-3"
           style={{
             backgroundColor:
               theme === 'light'
-                ? 'rgba(250, 248, 245, 0.88)'
-                : 'rgba(20, 18, 16, 0.88)',
+                ? 'rgba(250, 248, 245, 0.9)'
+                : 'rgba(18, 16, 14, 0.9)',
             borderColor: 'var(--border-subtle)',
           }}
         >
@@ -562,11 +854,11 @@ export function App() {
               Handover Vault
             </span>
 
-            {/* Search Pill matching template */}
+            {/* Search Pill */}
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="hidden sm:flex items-center justify-between gap-3 w-full max-w-md px-4 py-2 rounded-xl border text-xs cursor-pointer transition-colors hover:border-[#D6CEC2]"
+              className="hidden sm:flex items-center justify-between gap-3 w-full max-w-md px-4 py-2 rounded-xl border text-xs cursor-pointer transition-colors hover:opacity-90"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-subtle)',
@@ -575,7 +867,9 @@ export function App() {
             >
               <span className="flex items-center gap-2.5 truncate">
                 <Search className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Search vendors, logins, or past advice...</span>
+                <span className="truncate">
+                  Search {activeSociety.shortName} vendors, logins, or past advice...
+                </span>
               </span>
               <kbd
                 className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded border shrink-0"
@@ -590,7 +884,7 @@ export function App() {
             </button>
           </div>
 
-          {/* Right Header Pills matching template */}
+          {/* Right Header Controls */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -601,30 +895,61 @@ export function App() {
               <Search className="w-4 h-4" />
             </button>
 
+            {/* Active KIIT Society Workspace Pill */}
             <button
               type="button"
-              onClick={() => setCommitteeModalOpen(true)}
-              className="hidden md:inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-medium cursor-pointer transition-colors hover:opacity-85"
+              onClick={() => setSocietyDirectoryOpen(true)}
+              className="hidden md:inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-medium cursor-pointer transition-colors hover:opacity-85 max-w-[260px]"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-subtle)',
                 color: 'var(--text-primary)',
               }}
             >
-              <GraduationCap className="w-3.5 h-3.5" style={{ color: 'var(--text-secondary)' }} />
-              <span>Cultural Fest Committee</span>
-              <span className="font-mono-tech text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                2025–26
+              <GraduationCap className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+              <span className="truncate">{activeSociety.name}</span>
+              <span className="font-mono-tech text-[10px] shrink-0" style={{ color: 'var(--text-muted)' }}>
+                KIIT
               </span>
+            </button>
+
+            {/* Dedicated Dark / Light Mode Toggle in Top Bar */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle dark mode"
+              className="vault-btn vault-btn-ghost px-3 py-2 text-xs rounded-full"
+            >
+              {theme === 'light' ? (
+                <>
+                  <Moon className="w-3.5 h-3.5" />
+                  <span className="hidden xl:inline">Dark</span>
+                </>
+              ) : (
+                <>
+                  <Sun className="w-3.5 h-3.5" style={{ color: 'var(--accent-secondary)' }} />
+                  <span className="hidden xl:inline">Light</span>
+                </>
+              )}
             </button>
 
             <button
               type="button"
               onClick={() => setHowItWorksOpen(true)}
-              className="vault-btn vault-btn-ghost px-3.5 py-2 text-xs rounded-full"
+              className="hidden sm:inline-flex vault-btn vault-btn-ghost px-3.5 py-2 text-xs rounded-full"
             >
               <HelpCircle className="w-3.5 h-3.5" style={{ color: 'var(--text-secondary)' }} />
               <span>How It Works</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSignOut('society')}
+              title="Sign out or switch KIIT society"
+              className="vault-btn vault-btn-ghost px-3 py-2 text-xs rounded-full"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Switch</span>
             </button>
           </div>
         </header>
@@ -638,6 +963,20 @@ export function App() {
               borderColor: 'var(--border-subtle)',
             }}
           >
+            <button
+              type="button"
+              onClick={() => {
+                setSocietyDirectoryOpen(true);
+                setMobileNavOpen(false);
+              }}
+              className="w-full text-left vault-subcard p-3 flex items-center justify-between text-xs font-semibold mb-1"
+            >
+              <span>
+                {activeSociety.name} ({isAdmin ? 'KSAC Admin' : session.userName})
+              </span>
+              <span style={{ color: 'var(--accent-primary)' }}>Directory</span>
+            </button>
+
             {navItems.map((item) => {
               const active = activeTab === item.id;
               return (
@@ -669,14 +1008,28 @@ export function App() {
                 </button>
               );
             })}
-            <button
-              type="button"
-              onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-              className="vault-btn vault-btn-ghost w-full py-2 text-xs mt-1"
-            >
-              {theme === 'light' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-              Switch Theme
-            </button>
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  handleOpenAddSociety();
+                }}
+                className="vault-btn vault-btn-ghost py-2 text-xs"
+              >
+                {isAdmin ? <Plus className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                Add Society
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSignOut('society')}
+                className="vault-btn vault-btn-ghost py-2 text-xs"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Sign Out
+              </button>
+            </div>
           </div>
         )}
 
@@ -695,6 +1048,7 @@ export function App() {
 
           {activeTab === 'interview' && (
             <ExitInterviewStudio
+              key={activeSociety.id}
               dossiers={dossiers}
               onPublishDossier={handlePublishDossier}
               onNotify={showToast}
@@ -703,6 +1057,7 @@ export function App() {
 
           {activeTab === 'graph' && (
             <DecisionGraphReplay
+              key={activeSociety.id}
               nodes={decisions}
               onAddNode={handleAddDecisionNode}
               onAskAlumniAbout={handleJumpToAskAlumni}
@@ -712,6 +1067,7 @@ export function App() {
 
           {activeTab === 'credentials' && (
             <CredentialRotationVault
+              key={activeSociety.id}
               credentials={credentials}
               onToggleRotate={handleToggleRotateCredential}
               onAddCredentials={handleAddCredentials}
@@ -722,6 +1078,7 @@ export function App() {
 
           {activeTab === 'copilot' && (
             <AskAlumniCopilot
+              key={activeSociety.id}
               dossiers={dossiers}
               decisions={decisions}
               credentials={credentials}
@@ -734,11 +1091,295 @@ export function App() {
         </main>
       </div>
 
+      {/* KIIT UNIVERSITY SOCIETY DIRECTORY & SWITCHER MODAL */}
+      <ModalDialog
+        open={societyDirectoryOpen}
+        onClose={() => setSocietyDirectoryOpen(false)}
+        title={`KIIT University Societies (${societies.length})`}
+        subtitle={
+          isAdmin
+            ? 'KSAC Super Admin — Switch into any society vault or register a new KIIT society'
+            : `Signed in to ${activeSociety.name} • Only KSAC Admins can add new societies`
+        }
+      >
+        <div className="space-y-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <input
+              type="text"
+              value={directorySearch}
+              onChange={(e) => setDirectorySearch(e.target.value)}
+              placeholder="Filter KIIT societies (e.g. Konnexions, KRS, Korus, FED, MLSA)..."
+              className="vault-input flex-1 min-w-[200px] px-3.5 py-2 text-xs"
+            />
+            <button
+              type="button"
+              onClick={handleOpenAddSociety}
+              className={`vault-btn px-3.5 py-2 text-xs ${
+                isAdmin ? 'vault-btn-terracotta' : 'vault-btn-ghost'
+              }`}
+            >
+              {isAdmin ? <Plus className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+              {isAdmin ? 'Add New Society' : 'Add Society (Admin Only)'}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[330px] overflow-y-auto pr-1">
+            {filteredDirectory.map((soc) => {
+              const isCurrent = soc.id === activeSociety.id;
+              return (
+                <div
+                  key={soc.id}
+                  className="vault-subcard p-3 flex flex-col justify-between gap-2"
+                  style={{
+                    borderColor: isCurrent
+                      ? 'var(--accent-primary)'
+                      : 'var(--border-subtle)',
+                  }}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="ai-citation-pill text-[9.5px] px-2 py-0.5">
+                        {soc.shortName}
+                      </span>
+                      <span style={{ color: 'var(--text-muted)' }}>
+                        Est. {soc.established}
+                      </span>
+                    </div>
+                    <div className="font-semibold text-sm mt-1">{soc.name}</div>
+                    <div style={{ color: 'var(--text-secondary)' }} className="mt-0.5 line-clamp-2">
+                      {soc.tagline}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-1.5 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                    <span className="font-mono-tech text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                      {isAdmin ? `Code: ${soc.passcode}` : soc.category}
+                    </span>
+                    {isCurrent ? (
+                      <span className="font-semibold" style={{ color: 'var(--accent-emerald)' }}>
+                        ● Active
+                      </span>
+                    ) : isAdmin ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSession({ ...session, societyId: soc.id });
+                          setSocietyDirectoryOpen(false);
+                          showToast(`Switched Admin view to ${soc.name} Vault.`);
+                        }}
+                        className="font-semibold cursor-pointer hover:underline"
+                        style={{ color: 'var(--accent-primary)' }}
+                      >
+                        Open Vault →
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleSignOut('society')}
+                        className="font-semibold cursor-pointer hover:underline"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        Login →
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
+            <button
+              type="button"
+              onClick={handleResetSocietyData}
+              className="vault-btn vault-btn-ghost px-3 py-1.5 text-xs"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset {activeSociety.shortName} Demo Data
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSignOut(isAdmin ? 'society' : 'admin')}
+              className="vault-btn vault-btn-ink px-3.5 py-1.5 text-xs"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              {isAdmin ? 'Switch to Society Login' : 'Switch to Admin Login'}
+            </button>
+          </div>
+        </div>
+      </ModalDialog>
+
+      {/* ADMIN-ONLY: ADD NEW SOCIETY MODAL */}
+      <ModalDialog
+        open={addSocietyOpen}
+        onClose={() => setAddSocietyOpen(false)}
+        title="Register New KIIT University Society"
+        subtitle="KSAC Admin Exclusive — Instantly provisions a dedicated Handover Vault workspace & passcode"
+      >
+        <form onSubmit={handleCreateSociety} className="space-y-3.5 text-sm">
+          <div className="ai-provenance-box p-3 text-xs flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span>
+              Authenticated as <strong>KSAC Super Admin</strong>. New societies appear immediately
+              on the KIIT Login Portal.
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium mb-1">Society Full Name *</label>
+              <input
+                type="text"
+                required
+                value={newSocName}
+                onChange={(e) => setNewSocName(e.target.value)}
+                placeholder="e.g., KIIT Quantum Computing Society"
+                className="vault-input w-full px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1">Short Code *</label>
+              <input
+                type="text"
+                required
+                maxLength={6}
+                value={newSocShort}
+                onChange={(e) => setNewSocShort(e.target.value.toUpperCase())}
+                placeholder="KQCS"
+                className="vault-input w-full px-3 py-2 text-sm font-mono-tech uppercase"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium mb-1">KSAC Category</label>
+              <select
+                value={newSocCategory}
+                onChange={(e) => setNewSocCategory(e.target.value as SocietyCategory)}
+                className="vault-input w-full px-3 py-2 text-sm"
+              >
+                {SOCIETY_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1">Access Passcode *</label>
+              <input
+                type="text"
+                required
+                value={newSocPasscode}
+                onChange={(e) => setNewSocPasscode(e.target.value.toUpperCase())}
+                placeholder="KQCS-2026"
+                className="vault-input w-full px-3 py-2 text-sm font-mono-tech uppercase"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium mb-1">Society Tagline / Focus</label>
+            <input
+              type="text"
+              value={newSocTagline}
+              onChange={(e) => setNewSocTagline(e.target.value)}
+              placeholder="e.g., Quantum Algorithms, Qiskit Workshops & Research"
+              className="vault-input w-full px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium mb-1">Coordinator Email</label>
+              <input
+                type="email"
+                value={newSocEmail}
+                onChange={(e) => setNewSocEmail(e.target.value)}
+                placeholder="quantum@kiit.ac.in"
+                className="vault-input w-full px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1">Established Year</label>
+              <input
+                type="text"
+                value={newSocEstablished}
+                onChange={(e) => setNewSocEstablished(e.target.value)}
+                placeholder="2026"
+                className="vault-input w-full px-3 py-2 text-sm font-mono-tech"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setAddSocietyOpen(false)}
+              className="vault-btn vault-btn-ghost px-4 py-2 text-xs"
+            >
+              Cancel
+            </button>
+            <button type="submit" className="vault-btn vault-btn-terracotta px-4 py-2 text-xs">
+              <Plus className="w-3.5 h-3.5" />
+              Register Society &amp; Open Vault
+            </button>
+          </div>
+        </form>
+      </ModalDialog>
+
+      {/* RBAC GUARD MODAL FOR NON-ADMIN USERS */}
+      <ModalDialog
+        open={adminLockedModalOpen}
+        onClose={() => setAdminLockedModalOpen(false)}
+        title="KSAC Admin Access Required"
+        subtitle="Adding a new KIIT University society is restricted to KSAC Administrators"
+      >
+        <div className="space-y-4 text-sm">
+          <div
+            className="p-4 rounded-xl border text-xs leading-relaxed flex items-start gap-3"
+            style={{
+              backgroundColor: 'var(--accent-rose-soft)',
+              borderColor: 'rgba(190, 18, 60, 0.25)',
+              color: 'var(--accent-rose)',
+            }}
+          >
+            <Lock className="w-5 h-5 shrink-0 mt-0.5" />
+            <div>
+              You are currently signed in as a <strong>Society Member</strong> of{' '}
+              <strong>{activeSociety.name}</strong>. To prevent unauthorized duplicate clubs, only
+              verified <strong>KSAC Admins</strong> can register new societies.
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setAdminLockedModalOpen(false)}
+              className="vault-btn vault-btn-ghost px-4 py-2 text-xs"
+            >
+              Stay in {activeSociety.shortName}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSignOut('admin')}
+              className="vault-btn vault-btn-terracotta px-4 py-2 text-xs"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Switch to KSAC Admin Login
+            </button>
+          </div>
+        </div>
+      </ModalDialog>
+
       {/* GLOBAL QUICK SEARCH MODAL (⌘K) */}
       <ModalDialog
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
-        title="Search Handover Vault"
+        title={`Search ${activeSociety.name} Vault`}
         subtitle="Instant lookup across senior playbooks, past decisions, vendors, and shared logins"
       >
         <div className="space-y-4">
@@ -802,7 +1443,7 @@ export function App() {
                     setSearchOpen(false);
                     setSearchQuery('');
                   }}
-                  className="w-full text-left vault-subcard p-3.5 flex items-center justify-between gap-3 cursor-pointer hover:border-[#D6CEC2]"
+                  className="w-full text-left vault-subcard p-3.5 flex items-center justify-between gap-3 cursor-pointer hover:opacity-90"
                 >
                   <div className="min-w-0">
                     <div className="font-semibold text-sm truncate">{res.title}</div>
@@ -820,23 +1461,24 @@ export function App() {
         </div>
       </ModalDialog>
 
-      {/* HOW IT WORKS INTERACTIVE WALKTHROUGH MODAL */}
+      {/* HOW IT WORKS MODAL */}
       <ModalDialog
         open={howItWorksOpen}
         onClose={() => setHowItWorksOpen(false)}
         title="How Handover Vault Works"
-        subtitle="AI Institutional Memory & Living Playbook Engine — Designed for Zero Tribal Knowledge Loss"
+        subtitle="AI Institutional Memory & Living Playbook for KIIT University Societies"
       >
         <div className="space-y-4 text-sm">
           <div className="ai-provenance-box p-3.5 text-xs leading-relaxed">
             <div className="font-mono-tech text-[10px] font-bold uppercase mb-1 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
-              Visual Provenance System
+              Visual Provenance &amp; KIIT Society Isolation
             </div>
             <p style={{ color: 'var(--text-primary)' }}>
-              <strong>White cards</strong> show raw senior records &amp; club artifacts.{' '}
-              <strong>Soft Amber (#FEF3C7)</strong> highlights AWS Bedrock-synthesized insights
-              and clickable citation pills so juniors always know what is AI-distilled vs verbatim.
+              Each of KIIT University’s <strong>{societies.length} societies</strong> has its own
+              isolated vault. <strong>White cards</strong> show raw senior records while{' '}
+              <strong>Soft Amber (#FEF3C7)</strong> highlights AWS Bedrock-synthesized insights and
+              verifiable source citations.
             </p>
           </div>
 
@@ -897,54 +1539,6 @@ export function App() {
                 </button>
               </div>
             ))}
-          </div>
-        </div>
-      </ModalDialog>
-
-      {/* COMMITTEE WORKSPACE & DEMO DATA MODAL */}
-      <ModalDialog
-        open={committeeModalOpen}
-        onClose={() => setCommitteeModalOpen(false)}
-        title="Cultural Fest Committee • 2025–26"
-        subtitle="Workspace status & demo controls"
-      >
-        <div className="space-y-4 text-xs">
-          <div className="grid grid-cols-3 gap-3 text-center">
-            <div className="vault-subcard p-3">
-              <div className="font-editorial text-2xl font-bold">{dossiers.length}</div>
-              <div style={{ color: 'var(--text-muted)' }}>Sealed Playbooks</div>
-            </div>
-            <div className="vault-subcard p-3">
-              <div className="font-editorial text-2xl font-bold">{decisions.length}</div>
-              <div style={{ color: 'var(--text-muted)' }}>Decision Nodes</div>
-            </div>
-            <div className="vault-subcard p-3">
-              <div className="font-editorial text-2xl font-bold">{credentials.length}</div>
-              <div style={{ color: 'var(--text-muted)' }}>Tracked Logins</div>
-            </div>
-          </div>
-
-          <p className="leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-            All changes you make during a demo (new exit interviews, logged decisions, scanned
-            secrets, rotated accounts) auto-save locally and sync across every module in real time.
-          </p>
-
-          <div className="flex justify-between items-center pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-            <button
-              type="button"
-              onClick={handleResetDemoData}
-              className="vault-btn vault-btn-ghost px-3.5 py-2 text-xs"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Reset Demo Dataset
-            </button>
-            <button
-              type="button"
-              onClick={() => setCommitteeModalOpen(false)}
-              className="vault-btn vault-btn-ink px-4 py-2 text-xs"
-            >
-              Done
-            </button>
           </div>
         </div>
       </ModalDialog>

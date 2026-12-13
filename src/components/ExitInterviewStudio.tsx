@@ -1386,7 +1386,8 @@ export const ExitInterviewStudio: React.FC<ExitInterviewStudioProps> = ({
                   <div
                     className="text-xs mt-0.5"
                     style={{
-                      color: active ? 'rgba(255,255,255,0.72)' : 'var(--text-secondary)',
+                      color: active ? 'var(--bg-surface)' : 'var(--text-secondary)',
+                      opacity: active ? 0.78 : 1,
                     }}
                   >
                     {d.role} · {d.tenure}

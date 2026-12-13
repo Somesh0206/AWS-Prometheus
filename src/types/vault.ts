@@ -5,6 +5,36 @@ export type VaultTab =
   | 'credentials'
   | 'copilot';
 
+export type SocietyCategory =
+  | 'Technical & Innovation'
+  | 'Cultural & Performing Arts'
+  | 'Literary & Debating'
+  | 'Social & Global Impact'
+  | 'Entrepreneurship & Finance'
+  | 'Fest & Campus Chapters';
+
+export interface SocietyProfile {
+  id: string;
+  name: string;
+  shortName: string;
+  category: SocietyCategory;
+  tagline: string;
+  passcode: string;
+  coordinatorEmail: string;
+  memberCount: number;
+  established: string;
+  isCustom?: boolean;
+}
+
+export interface AuthSession {
+  mode: 'society' | 'admin';
+  userName: string;
+  userEmail: string;
+  userTitle: string;
+  societyId: string;
+  loggedInAt: string;
+}
+
 export type NodeOutcome = 'succeeded' | 'failed' | 'pivoted';
 export type NodeCategory = 'sponsorship' | 'tech' | 'events' | 'finance';
 

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
   --bg-canvas: #FAF8F5;
   --bg-surface: #FFFFFF;
   --bg-subtle: #F5F1EB;
@@ -33,34 +34,40 @@
 }
 
 [data-theme="dark"] {
-  --bg-canvas: #141210;
+  color-scheme: dark;
+  --bg-canvas: #12100E;
   --bg-surface: #1C1917;
-  --bg-subtle: #26221F;
+  --bg-subtle: #26211E;
   --bg-warm-card: #221E1B;
-  --bg-inset: #2C2723;
-  --border-subtle: #332E2A;
-  --border-hairline: #332E2A;
-  --border-strong: #4A433D;
+  --bg-inset: #2E2824;
+  --border-subtle: #342E2A;
+  --border-hairline: #342E2A;
+  --border-strong: #4D453E;
   --accent-primary: #E8623C;
   --accent-primary-hover: #D94E28;
-  --accent-primary-soft: rgba(232, 98, 60, 0.16);
+  --accent-primary-soft: rgba(232, 98, 60, 0.18);
   --accent-secondary: #F59E0B;
   --accent-tint: rgba(245, 158, 11, 0.16);
   --accent-amber-ink: #FCD34D;
   --text-primary: #FAF8F5;
-  --text-secondary: #B8B2AA;
-  --text-muted: #8C857D;
+  --text-secondary: #C4BEB6;
+  --text-muted: #938C84;
   --espresso: #F5F1EB;
   --accent-emerald: #4ADE80;
-  --accent-emerald-soft: rgba(74, 222, 128, 0.14);
+  --accent-emerald-soft: rgba(74, 222, 128, 0.15);
   --accent-cobalt: #38BDF8;
-  --accent-cobalt-soft: rgba(56, 189, 248, 0.14);
+  --accent-cobalt-soft: rgba(56, 189, 248, 0.15);
   --accent-rose: #FB7185;
-  --accent-rose-soft: rgba(251, 113, 133, 0.15);
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.28);
-  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.45);
-  --sidebar-bg: linear-gradient(180deg, #1A1715 0%, #17151A 100%);
+  --accent-rose-soft: rgba(251, 113, 133, 0.16);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.32);
+  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --sidebar-bg: linear-gradient(180deg, #1A1715 0%, #161419 100%);
+}
+
+html,
+body {
+  transition: background-color 220ms ease, color 220ms ease;
 }
 
 * {
