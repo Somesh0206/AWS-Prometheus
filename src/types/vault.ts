@@ -1,0 +1,144 @@
+export type VaultTab =
+  | 'overview'
+  | 'interview'
+  | 'graph'
+  | 'credentials'
+  | 'copilot';
+
+export type NodeOutcome = 'succeeded' | 'failed' | 'pivoted';
+export type NodeCategory = 'sponsorship' | 'tech' | 'events' | 'finance';
+
+export interface LinkedArtifact {
+  id: string;
+  label: string;
+  type: 'email' | 'budget' | 'retro' | 'repo' | 'contract';
+  excerpt: string;
+  date: string;
+}
+
+export interface DecisionNode {
+  id: string;
+  title: string;
+  year: number;
+  quarter: string;
+  category: NodeCategory;
+  outcome: NodeOutcome;
+  owner: string;
+  budgetPlanned: string;
+  budgetActual: string;
+  summary: string;
+  whatWasTried: string;
+  whatHappened: string;
+  whyItHappened: string;
+  playbookRule: string;
+  parentIds: string[];
+  x: number;
+  y: number;
+  artifacts: LinkedArtifact[];
+}
+
+export interface DossierVendor {
+  name: string;
+  category: string;
+  contact: string;
+  rating: 'recommended' | 'caution' | 'blacklisted';
+  notes: string;
+}
+
+export interface HandoverDossier {
+  id: string;
+  code: string;
+  leadName: string;
+  role: string;
+  tenure: string;
+  completedAt: string;
+  durationMinutes: number;
+  verified: boolean;
+  summary: string;
+  tribalWisdom: string[];
+  pitfalls: string[];
+  vendors: DossierVendor[];
+  secretPointers: string[];
+  first30DaysChecklist: string[];
+  transcript: {
+    speaker: 'bot' | 'senior';
+    text: string;
+    timestamp: string;
+    extractedTag?: string;
+  }[];
+}
+
+export type AssetPlatform =
+  | 'GitHub Org'
+  | 'Cloud & Hosting'
+  | 'Social Handles'
+  | 'Canva & Design'
+  | 'Domain & DNS'
+  | 'Finance & Payments';
+
+export type AssetStatus = 'exposed' | 'pending' | 'rotated';
+
+export interface CredentialAsset {
+  id: string;
+  name: string;
+  platform: AssetPlatform;
+  currentOwner: string;
+  incomingOwner: string;
+  riskLevel: 'critical' | 'high' | 'medium' | 'low';
+  status: AssetStatus;
+  findingNote: string;
+  rotationSteps: string[];
+  lastUpdated: string;
+  auditHash?: string;
+}
+
+export interface SecretFinding {
+  id: string;
+  type:
+    | 'AWS Access Key'
+    | 'API / Bearer Token'
+    | 'GitHub Personal Token'
+    | 'Private Key / DB URI'
+    | 'Personal Email Ownership'
+    | 'Hardcoded Password';
+  severity: 'critical' | 'high' | 'medium';
+  lineNumber: number;
+  matchedValue: string;
+  redactedValue: string;
+  contextLine: string;
+  recommendedPlatform: AssetPlatform;
+  recommendation: string;
+  addedToChecklist?: boolean;
+}
+
+export interface RagCitation {
+  index: number;
+  sourceId: string;
+  sourceType: 'dossier' | 'decision' | 'credential';
+  sourceTitle: string;
+  author: string;
+  year: string;
+  snippet: string;
+  score: number;
+}
+
+export interface CopilotMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  citations?: RagCitation[];
+  retrievalMeta?: {
+    chunksScanned: number;
+    topScore: number;
+    mode: 'vault-rag' | 'live-llm-rag';
+  };
+}
+
+export interface ActivityEvent {
+  id: string;
+  timestamp: string;
+  actor: string;
+  action: string;
+  module: VaultTab;
+}

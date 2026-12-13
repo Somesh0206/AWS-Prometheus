@@ -1,0 +1,229 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #f3efe6;
+  --bg-surface: #fbf9f4;
+  --bg-subtle: #eae3d5;
+  --bg-inset: #e4dccb;
+  --ink-primary: #14171a;
+  --ink-secondary: #4c535e;
+  --ink-muted: #757c86;
+  --border-hairline: rgba(20, 23, 26, 0.14);
+  --border-strong: #14171a;
+  --accent-vermilion: #d4421e;
+  --accent-vermilion-soft: rgba(212, 66, 30, 0.12);
+  --accent-emerald: #146c50;
+  --accent-emerald-soft: rgba(20, 108, 80, 0.12);
+  --accent-cobalt: #1d4e89;
+  --accent-cobalt-soft: rgba(29, 78, 137, 0.12);
+  --accent-amber: #b4690e;
+  --accent-amber-soft: rgba(180, 105, 14, 0.13);
+  --shadow-card: 3px 3px 0px rgba(20, 23, 26, 0.12);
+  --shadow-hard: 3px 3px 0px #14171a;
+  --grid-dot: rgba(20, 23, 26, 0.08);
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #0d1015;
+  --bg-surface: #141922;
+  --bg-subtle: #1c2330;
+  --bg-inset: #10141c;
+  --ink-primary: #f1ede4;
+  --ink-secondary: #a8b0bc;
+  --ink-muted: #768090;
+  --border-hairline: rgba(241, 237, 228, 0.13);
+  --border-strong: rgba(241, 237, 228, 0.45);
+  --accent-vermilion: #f1623d;
+  --accent-vermilion-soft: rgba(241, 98, 61, 0.16);
+  --accent-emerald: #2ec492;
+  --accent-emerald-soft: rgba(46, 196, 146, 0.15);
+  --accent-cobalt: #62a8ff;
+  --accent-cobalt-soft: rgba(98, 168, 255, 0.16);
+  --accent-amber: #f5a623;
+  --accent-amber-soft: rgba(245, 166, 35, 0.16);
+  --shadow-card: 3px 3px 0px rgba(0, 0, 0, 0.45);
+  --shadow-hard: 3px 3px 0px rgba(241, 237, 228, 0.25);
+  --grid-dot: rgba(241, 237, 228, 0.06);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+.font-editorial {
+  font-family: "Fraunces", Georgia, serif;
+}
+
+.font-mono-tech {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+.archival-grid {
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.vault-card {
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-hairline);
+  box-shadow: var(--shadow-card);
+  border-radius: 12px;
+}
+
+.vault-card-strong {
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-strong);
+  box-shadow: var(--shadow-hard);
+  border-radius: 12px;
+}
+
+.vault-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-weight: 600;
+  border-radius: 8px;
+  border: 1.5px solid var(--border-strong);
+  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease, opacity 120ms ease;
+  cursor: pointer;
+}
+
+.vault-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 2.5px 2.5px 0px var(--border-strong);
+}
+
+.vault-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 0px 0px 0px var(--border-strong);
+}
+
+.vault-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.vault-btn-primary {
+  background-color: var(--ink-primary);
+  color: var(--bg-surface);
+}
+
+.vault-btn-accent {
+  background-color: var(--accent-vermilion);
+  color: #ffffff;
+  border-color: var(--ink-primary);
+}
+
+.vault-btn-ghost {
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+  border-color: var(--border-hairline);
+}
+
+.vault-btn-ghost:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+.stamp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.18rem 0.5rem;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+}
+
+/* Native <dialog> styling per modern-web-guidance */
+dialog.vault-dialog {
+  padding: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 14px;
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28), var(--shadow-hard);
+  max-width: min(720px, calc(100vw - 2rem));
+  width: 100%;
+  max-height: min(88vh, 840px);
+  overflow: hidden;
+  margin: auto;
+}
+
+dialog.vault-dialog::backdrop {
+  background-color: rgba(13, 16, 21, 0.56);
+  backdrop-filter: blur(4px);
+}
+
+@keyframes pulse-rec {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+}
+
+.animate-rec {
+  animation: pulse-rec 1.3s ease-in-out infinite;
+}
+
+@keyframes wave-bar {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.wave-bar {
+  transform-origin: center;
+  animation: wave-bar 0.75s ease-in-out infinite;
+}
+
+@keyframes dash-flow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.animate-dash-flow {
+  animation: dash-flow 1.4s linear infinite;
+}
+
+/* Custom thin archival scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-hairline);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-muted);
+}
