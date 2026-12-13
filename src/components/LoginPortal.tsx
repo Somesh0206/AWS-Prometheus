@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Archive,
   ArrowRight,
+  Award,
   Building2,
   CheckCircle2,
   GraduationCap,
@@ -29,7 +30,7 @@ interface LoginPortalProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onLogin: (session: AuthSession) => void;
-  initialTab?: 'society' | 'admin';
+  initialTab?: 'society' | 'alumni' | 'admin';
 }
 
 export const LoginPortal: React.FC<LoginPortalProps> = ({
@@ -39,15 +40,26 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
   onLogin,
   initialTab = 'society',
 }) => {
-  const [authTab, setAuthTab] = useState<'society' | 'admin'>(initialTab);
+  const [authTab, setAuthTab] = useState<'society' | 'alumni' | 'admin'>(initialTab);
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | SocietyCategory>('all');
   const [selectedSocietyId, setSelectedSocietyId] = useState<string>(
     societies[0]?.id ?? 'konnexions'
   );
+
+  // Society Member fields
   const [memberName, setMemberName] = useState<string>('Rohan Verma');
   const [memberRole, setMemberRole] = useState<string>('Outgoing Lead / Coordinator');
   const [societyPasscode, setSocietyPasscode] = useState<string>('');
+
+  // Alumni fields
+  const [alumniName, setAlumniName] = useState<string>('Ananya Deshmukh');
+  const [alumniBatch, setAlumniBatch] = useState<string>('Batch of 2024');
+  const [alumniCompany, setAlumniCompany] = useState<string>('SDE II @ Amazon');
+  const [alumniFormerRole, setAlumniFormerRole] = useState<string>('Former Society Lead');
+  const [alumniPasscode, setAlumniPasscode] = useState<string>('');
+
+  // Admin fields
   const [adminEmail, setAdminEmail] = useState<string>('');
   const [adminPasscode, setAdminPasscode] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -83,7 +95,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
     const entered = societyPasscode.trim().toUpperCase();
     if (entered !== selectedSociety.passcode.toUpperCase()) {
       setErrorMsg(
-        `Invalid passcode for ${selectedSociety.name}. Use "${selectedSociety.passcode}" (or click Fill Demo Passcode).`
+        `Invalid passcode for ${selectedSociety.name}. Use "${selectedSociety.passcode}" (or click Fill Demo).`
       );
       return;
     }
@@ -93,6 +105,37 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
       userName: memberName.trim(),
       userEmail: selectedSociety.coordinatorEmail,
       userTitle: memberRole,
+      societyId: selectedSociety.id,
+      loggedInAt: new Date().toISOString(),
+    });
+  };
+
+  const handleAlumniSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    if (!selectedSociety) {
+      setErrorMsg('Select the KIIT society you were part of.');
+      return;
+    }
+    if (!alumniName.trim()) {
+      setErrorMsg('Enter your full name.');
+      return;
+    }
+    const entered = alumniPasscode.trim().toUpperCase();
+    if (entered !== selectedSociety.alumniPasscode.toUpperCase()) {
+      setErrorMsg(
+        `Invalid Alumni passcode for ${selectedSociety.name}. Use "${selectedSociety.alumniPasscode}" (or click Fill Alumni Demo).`
+      );
+      return;
+    }
+
+    onLogin({
+      mode: 'alumni',
+      userName: alumniName.trim(),
+      userEmail: `${alumniName.toLowerCase().replace(/\s+/g, '.')}@alumni.kiit.ac.in`,
+      userTitle: alumniFormerRole.trim() || 'Society Alumni',
+      graduationBatch: alumniBatch.trim() || 'Batch of 2024',
+      alumniCompany: alumniCompany.trim() || 'KIIT Alumni Mentor',
       societyId: selectedSociety.id,
       loggedInAt: new Date().toISOString(),
     });
@@ -121,6 +164,138 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
     });
   };
 
+  const renderSocietyPicker = (mode: 'society' | 'alumni') => (
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <label className="text-xs font-semibold">
+          {mode === 'alumni'
+            ? `Select the KIIT Society You Were Part Of (${filteredSocieties.length})`
+            : `Choose Your KIIT Society (${filteredSocieties.length} shown)`}
+        </label>
+        <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+          {mode === 'alumni' ? 'Alumni Mentor Access' : 'Add society: Admin only'}
+        </span>
+      </div>
+
+      <div className="relative">
+        <Search
+          className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2"
+          style={{ color: 'var(--text-muted)' }}
+        />
+        <input
+          type="text"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          placeholder="Search Konnexions, KRS, Korus, Kalakaar, FED, MLSA, GDG, Qutopia..."
+          className="vault-input w-full pl-10 pr-4 py-2 text-xs sm:text-sm"
+        />
+      </div>
+
+      <div className="flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          onClick={() => setCategoryFilter('all')}
+          className="px-2.5 py-1 rounded-full text-[11px] font-medium border cursor-pointer"
+          style={{
+            backgroundColor:
+              categoryFilter === 'all' ? 'var(--espresso)' : 'var(--bg-warm-card)',
+            color:
+              categoryFilter === 'all' ? 'var(--bg-surface)' : 'var(--text-secondary)',
+            borderColor:
+              categoryFilter === 'all' ? 'var(--espresso)' : 'var(--border-subtle)',
+          }}
+        >
+          All ({societies.length})
+        </button>
+        {SOCIETY_CATEGORIES.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            onClick={() => setCategoryFilter(cat)}
+            className="px-2.5 py-1 rounded-full text-[11px] font-medium border cursor-pointer"
+            style={{
+              backgroundColor:
+                categoryFilter === cat ? 'var(--espresso)' : 'var(--bg-warm-card)',
+              color:
+                categoryFilter === cat ? 'var(--bg-surface)' : 'var(--text-secondary)',
+              borderColor:
+                categoryFilter === cat ? 'var(--espresso)' : 'var(--border-subtle)',
+            }}
+          >
+            {cat.split(' ')[0]}
+          </button>
+        ))}
+      </div>
+
+      <div
+        className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[175px] overflow-y-auto p-2 rounded-xl border"
+        style={{
+          backgroundColor: 'var(--bg-warm-card)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
+        {filteredSocieties.map((soc) => {
+          const active = soc.id === selectedSociety?.id;
+          return (
+            <button
+              key={soc.id}
+              type="button"
+              onClick={() => {
+                setSelectedSocietyId(soc.id);
+                if (mode === 'society') setSocietyPasscode(soc.passcode);
+                if (mode === 'alumni') setAlumniPasscode(soc.alumniPasscode);
+                setErrorMsg(null);
+              }}
+              className="text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-start justify-between gap-2"
+              style={{
+                backgroundColor: active ? 'var(--espresso)' : 'var(--bg-surface)',
+                color: active ? 'var(--bg-surface)' : 'var(--text-primary)',
+                borderColor: active ? 'var(--espresso)' : 'var(--border-subtle)',
+              }}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className="font-mono-tech text-[10px] font-bold px-1.5 py-0.5 rounded"
+                    style={{
+                      backgroundColor: active
+                        ? 'var(--accent-primary)'
+                        : 'var(--accent-tint)',
+                      color: active ? '#ffffff' : 'var(--accent-amber-ink)',
+                    }}
+                  >
+                    {soc.shortName}
+                  </span>
+                  <span className="font-semibold text-xs truncate">{soc.name}</span>
+                </div>
+                <div
+                  className="text-[10.5px] truncate mt-1"
+                  style={{
+                    color: active ? 'var(--bg-surface)' : 'var(--text-muted)',
+                    opacity: active ? 0.78 : 1,
+                  }}
+                >
+                  {soc.events.length} events • {soc.recruitmentDrives.length} drive
+                </div>
+              </div>
+              {active && (
+                <CheckCircle2
+                  className="w-4 h-4 shrink-0 mt-0.5"
+                  style={{ color: '#F59E0B' }}
+                />
+              )}
+            </button>
+          );
+        })}
+        {filteredSocieties.length === 0 && (
+          <div className="col-span-2 py-6 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+            No society matches “{searchTerm}”. Ask a KSAC Admin to register a new society.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <div className="min-h-screen vault-canvas flex flex-col">
       {/* Top Minimal Auth Bar with Dark Mode Toggle */}
@@ -146,7 +321,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
               Handover Vault
             </div>
             <div className="text-[11px] font-medium mt-0.5" style={{ color: 'var(--accent-primary)' }}>
-              KIIT University • KSAC Institutional Memory
+              KIIT University • KSAC Institutional Memory &amp; Alumni Network
             </div>
           </div>
         </div>
@@ -181,30 +356,29 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
             </span>
 
             <h1 className="font-editorial text-4xl sm:text-[42px] font-bold tracking-tight leading-[1.1]">
-              One Living Playbook for every KIIT society.
+              One Living Playbook for every KIIT society &amp; its alumni.
             </h1>
 
             <p className="text-sm sm:text-[15px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-              Sign in with your society workspace to run 10-minute AI exit interviews, replay past
-              fest post-mortems, rotate shared GitHub/Canva/Instagram logins, and query alumni
-              records with verified citations.
+              Sign in as a <strong>Society Member</strong>, <strong>Graduated Alumni</strong>, or{' '}
+              <strong>KSAC Admin</strong> to access past events, recruitment drives, verified
+              official social handles, live Alumni Connect chat, and AI exit playbooks.
             </p>
 
-            {/* Directory Highlights */}
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div className="vault-card p-4">
                 <div className="font-editorial text-2xl font-bold">{societies.length}</div>
                 <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                  KIIT University Societies Ready
+                  KIIT Societies with Events &amp; Socials
                 </div>
               </div>
               <div className="vault-card p-4">
                 <div className="font-editorial text-2xl font-bold flex items-center gap-1.5">
-                  <ShieldCheck className="w-5 h-5" style={{ color: 'var(--accent-emerald)' }} />
-                  RBAC
+                  <Award className="w-5 h-5" style={{ color: 'var(--accent-secondary)' }} />
+                  Live
                 </div>
                 <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                  Admin-Only Society Provisioning
+                  Society ↔ Alumni Direct Chat
                 </div>
               </div>
             </div>
@@ -212,21 +386,20 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
             <div className="ai-provenance-box p-4 text-xs leading-relaxed">
               <div className="font-mono-tech text-[10px] font-bold uppercase mb-1 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5" />
-                Role-Based Access Control
+                3-Tier Role Access
               </div>
               <p style={{ color: 'var(--text-primary)' }}>
-                <strong>Society Leads &amp; Members</strong> log into their dedicated society
-                vault. Only <strong>KSAC Admins</strong> can add new societies to the university
-                directory or inspect across all society vaults.
+                <strong>Society Leads</strong> manage handovers &amp; chat with alumni.{' '}
+                <strong>Alumni</strong> log in under their former society to mentor juniors live.{' '}
+                Only <strong>KSAC Admins</strong> can add new societies.
               </p>
             </div>
           </section>
 
-          {/* Right Auth Card */}
+          {/* Right Auth Card — 3 Role Tabs */}
           <section className="lg:col-span-7 vault-card p-6 sm:p-7 animate-stagger-2">
-            {/* Role Tabs */}
             <div
-              className="grid grid-cols-2 p-1 rounded-xl mb-5 border"
+              className="grid grid-cols-3 p-1 rounded-xl mb-5 border gap-1"
               style={{
                 backgroundColor: 'var(--bg-warm-card)',
                 borderColor: 'var(--border-subtle)',
@@ -238,7 +411,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                   setAuthTab('society');
                   setErrorMsg(null);
                 }}
-                className="py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                className="py-2.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                 style={{
                   backgroundColor:
                     authTab === 'society' ? 'var(--bg-surface)' : 'transparent',
@@ -247,16 +420,36 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                   boxShadow: authTab === 'society' ? 'var(--shadow-xs)' : 'none',
                 }}
               >
-                <Users className="w-4 h-4" />
-                Society Login
+                <Users className="w-3.5 h-3.5" />
+                <span>Society</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab('alumni');
+                  setErrorMsg(null);
+                }}
+                className="py-2.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                style={{
+                  backgroundColor:
+                    authTab === 'alumni' ? 'var(--bg-surface)' : 'transparent',
+                  color:
+                    authTab === 'alumni' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  boxShadow: authTab === 'alumni' ? 'var(--shadow-xs)' : 'none',
+                }}
+              >
+                <Award className="w-3.5 h-3.5" style={{ color: 'var(--accent-secondary)' }} />
+                <span>Alumni Login</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => {
                   setAuthTab('admin');
                   setErrorMsg(null);
                 }}
-                className="py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                className="py-2.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                 style={{
                   backgroundColor:
                     authTab === 'admin' ? 'var(--bg-surface)' : 'transparent',
@@ -265,8 +458,8 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                   boxShadow: authTab === 'admin' ? 'var(--shadow-xs)' : 'none',
                 }}
               >
-                <ShieldCheck className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
-                KSAC Admin Login
+                <ShieldCheck className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
+                <span>KSAC Admin</span>
               </button>
             </div>
 
@@ -283,151 +476,11 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
               </div>
             )}
 
-            {authTab === 'society' ? (
+            {/* TAB 1: SOCIETY MEMBER LOGIN */}
+            {authTab === 'society' && (
               <form onSubmit={handleSocietySubmit} className="space-y-4">
-                {/* Society Search & Category Pills */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="text-xs font-semibold">
-                      Choose Your KIIT Society ({filteredSocieties.length} shown)
-                    </label>
-                    <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                      Want to add a new society? Admin only
-                    </span>
-                  </div>
+                {renderSocietyPicker('society')}
 
-                  <div className="relative">
-                    <Search
-                      className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2"
-                      style={{ color: 'var(--text-muted)' }}
-                    />
-                    <input
-                      type="text"
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      placeholder="Search Konnexions, KRS, Korus, Kalakaar, FED, MLSA, GDG, Qutopia..."
-                      className="vault-input w-full pl-10 pr-4 py-2 text-xs sm:text-sm"
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setCategoryFilter('all')}
-                      className="px-2.5 py-1 rounded-full text-[11px] font-medium border cursor-pointer"
-                      style={{
-                        backgroundColor:
-                          categoryFilter === 'all' ? 'var(--espresso)' : 'var(--bg-warm-card)',
-                        color:
-                          categoryFilter === 'all' ? 'var(--bg-surface)' : 'var(--text-secondary)',
-                        borderColor:
-                          categoryFilter === 'all' ? 'var(--espresso)' : 'var(--border-subtle)',
-                      }}
-                    >
-                      All ({societies.length})
-                    </button>
-                    {SOCIETY_CATEGORIES.map((cat) => (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => setCategoryFilter(cat)}
-                        className="px-2.5 py-1 rounded-full text-[11px] font-medium border cursor-pointer"
-                        style={{
-                          backgroundColor:
-                            categoryFilter === cat ? 'var(--espresso)' : 'var(--bg-warm-card)',
-                          color:
-                            categoryFilter === cat ? 'var(--bg-surface)' : 'var(--text-secondary)',
-                          borderColor:
-                            categoryFilter === cat ? 'var(--espresso)' : 'var(--border-subtle)',
-                        }}
-                      >
-                        {cat.split(' ')[0]}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Interactive KIIT Society List */}
-                  <div
-                    className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[195px] overflow-y-auto p-2 rounded-xl border"
-                    style={{
-                      backgroundColor: 'var(--bg-warm-card)',
-                      borderColor: 'var(--border-subtle)',
-                    }}
-                  >
-                    {filteredSocieties.map((soc) => {
-                      const active = soc.id === selectedSociety?.id;
-                      return (
-                        <button
-                          key={soc.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedSocietyId(soc.id);
-                            setSocietyPasscode(soc.passcode);
-                            setErrorMsg(null);
-                          }}
-                          className="text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-start justify-between gap-2"
-                          style={{
-                            backgroundColor: active
-                              ? 'var(--espresso)'
-                              : 'var(--bg-surface)',
-                            color: active
-                              ? 'var(--bg-surface)'
-                              : 'var(--text-primary)',
-                            borderColor: active
-                              ? 'var(--espresso)'
-                              : 'var(--border-subtle)',
-                          }}
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className="font-mono-tech text-[10px] font-bold px-1.5 py-0.5 rounded"
-                                style={{
-                                  backgroundColor: active
-                                    ? 'var(--accent-primary)'
-                                    : 'var(--accent-tint)',
-                                  color: active
-                                    ? '#ffffff'
-                                    : 'var(--accent-amber-ink)',
-                                }}
-                              >
-                                {soc.shortName}
-                              </span>
-                              <span className="font-semibold text-xs truncate">
-                                {soc.name}
-                              </span>
-                            </div>
-                            <div
-                              className="text-[10.5px] truncate mt-1"
-                              style={{
-                                color: active
-                                  ? 'var(--bg-surface)'
-                                  : 'var(--text-muted)',
-                                opacity: active ? 0.78 : 1,
-                              }}
-                            >
-                              {soc.category}
-                            </div>
-                          </div>
-                          {active && (
-                            <CheckCircle2
-                              className="w-4 h-4 shrink-0 mt-0.5"
-                              style={{ color: '#F59E0B' }}
-                            />
-                          )}
-                        </button>
-                      );
-                    })}
-                    {filteredSocieties.length === 0 && (
-                      <div className="col-span-2 py-6 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
-                        No society matches “{searchTerm}”. Ask a KSAC Admin to register a new
-                        society.
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Member Details + Passcode */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium mb-1">Your Name</label>
@@ -436,7 +489,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                       required
                       value={memberName}
                       onChange={(e) => setMemberName(e.target.value)}
-                      placeholder="e.g., Rohan Verma"
+                      placeholder="Rohan Verma"
                       className="vault-input w-full px-3.5 py-2 text-sm"
                     />
                   </div>
@@ -479,7 +532,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                     onChange={(e) => setSocietyPasscode(e.target.value)}
                     placeholder={
                       selectedSociety
-                        ? `Enter ${selectedSociety.shortName} passcode (e.g. ${selectedSociety.passcode})`
+                        ? `Enter ${selectedSociety.shortName} passcode (${selectedSociety.passcode})`
                         : 'Enter society passcode'
                     }
                     className="vault-input w-full px-3.5 py-2.5 text-sm font-mono-tech"
@@ -494,7 +547,112 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
-            ) : (
+            )}
+
+            {/* TAB 2: ALUMNI LOGIN UNDER SPECIFIC KIIT SOCIETY */}
+            {authTab === 'alumni' && (
+              <form onSubmit={handleAlumniSubmit} className="space-y-3.5">
+                {renderSocietyPicker('alumni')}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Alumni Name *</label>
+                    <input
+                      type="text"
+                      required
+                      value={alumniName}
+                      onChange={(e) => setAlumniName(e.target.value)}
+                      placeholder="Ananya Deshmukh"
+                      className="vault-input w-full px-3.5 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Graduation Batch *</label>
+                    <select
+                      value={alumniBatch}
+                      onChange={(e) => setAlumniBatch(e.target.value)}
+                      className="vault-input w-full px-3.5 py-2 text-sm"
+                    >
+                      <option value="Batch of 2025">Batch of 2025</option>
+                      <option value="Batch of 2024">Batch of 2024</option>
+                      <option value="Batch of 2023">Batch of 2023</option>
+                      <option value="Batch of 2022">Batch of 2022</option>
+                      <option value="Batch of 2021">Batch of 2021</option>
+                      <option value="Batch of 2020">Batch of 2020</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium mb-1">
+                      Former Society Position
+                    </label>
+                    <input
+                      type="text"
+                      value={alumniFormerRole}
+                      onChange={(e) => setAlumniFormerRole(e.target.value)}
+                      placeholder="Former Lead / Coordinator"
+                      className="vault-input w-full px-3.5 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">
+                      Current Role / Company
+                    </label>
+                    <input
+                      type="text"
+                      value={alumniCompany}
+                      onChange={(e) => setAlumniCompany(e.target.value)}
+                      placeholder="SDE II @ Amazon"
+                      className="vault-input w-full px-3.5 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-medium flex items-center gap-1.5">
+                      <Award className="w-3.5 h-3.5" style={{ color: 'var(--accent-secondary)' }} />
+                      Society Alumni Passcode
+                    </label>
+                    {selectedSociety && (
+                      <button
+                        type="button"
+                        onClick={() => setAlumniPasscode(selectedSociety.alumniPasscode)}
+                        className="ai-citation-pill text-[10px] px-2.5 py-0.5"
+                      >
+                        Fill Alumni Demo: {selectedSociety.alumniPasscode}
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    value={alumniPasscode}
+                    onChange={(e) => setAlumniPasscode(e.target.value)}
+                    placeholder={
+                      selectedSociety
+                        ? `Enter ${selectedSociety.alumniPasscode}`
+                        : 'Enter alumni passcode'
+                    }
+                    className="vault-input w-full px-3.5 py-2.5 text-sm font-mono-tech"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="vault-btn vault-btn-terracotta w-full py-3 text-sm"
+                >
+                  <Award className="w-4 h-4" />
+                  Sign In as {selectedSociety?.shortName} Alumni &amp; Open Chat
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </form>
+            )}
+
+            {/* TAB 3: KSAC ADMIN LOGIN */}
+            {authTab === 'admin' && (
               <form onSubmit={handleAdminSubmit} className="space-y-4">
                 <div className="vault-subcard p-4 text-xs space-y-1.5">
                   <div className="font-semibold flex items-center gap-2 text-sm">
@@ -503,8 +661,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                   </div>
                   <p style={{ color: 'var(--text-secondary)' }}>
                     Admin accounts can <strong>add &amp; register new KIIT University societies</strong>,
-                    manage society passcodes, and inspect handover readiness across all{' '}
-                    {societies.length} societies.
+                    manage events/recruitments, and inspect across all {societies.length} societies.
                   </p>
                   <button
                     type="button"

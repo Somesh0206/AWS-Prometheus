@@ -3,7 +3,9 @@ export type VaultTab =
   | 'interview'
   | 'graph'
   | 'credentials'
-  | 'copilot';
+  | 'copilot'
+  | 'events'
+  | 'alumniChat';
 
 export type SocietyCategory =
   | 'Technical & Innovation'
@@ -13,6 +15,64 @@ export type SocietyCategory =
   | 'Entrepreneurship & Finance'
   | 'Fest & Campus Chapters';
 
+export interface SocietySocials {
+  instagram?: string;
+  linkedin?: string;
+  github?: string;
+  youtube?: string;
+  website?: string;
+}
+
+export interface SocietyEvent {
+  id: string;
+  title: string;
+  dateOrSeason: string;
+  type:
+    | 'Hackathon'
+    | 'Competition'
+    | 'Workshop'
+    | 'Fest'
+    | 'Summit'
+    | 'Community Drive';
+  footfall: string;
+  highlights: string;
+  status: 'Annual Flagship' | 'Completed' | 'Upcoming';
+}
+
+export interface RecruitmentDrive {
+  id: string;
+  title: string;
+  cycle: string;
+  status: 'Open' | 'Annual (Aug–Sep)' | 'Closed';
+  roles: string[];
+  rounds: string[];
+  eligibility: string;
+  typicalIntake: string;
+  notes: string;
+}
+
+export interface AlumniMentor {
+  id: string;
+  name: string;
+  batch: string;
+  formerRole: string;
+  currentRole: string;
+  company: string;
+  expertise: string[];
+  status: 'online' | 'away';
+}
+
+export interface AlumniChatMessage {
+  id: string;
+  channelId: string;
+  senderName: string;
+  senderRole: 'member' | 'alumni' | 'admin';
+  senderBadge: string;
+  text: string;
+  timestamp: string;
+  pinnedToVault?: boolean;
+}
+
 export interface SocietyProfile {
   id: string;
   name: string;
@@ -20,18 +80,24 @@ export interface SocietyProfile {
   category: SocietyCategory;
   tagline: string;
   passcode: string;
+  alumniPasscode: string;
   coordinatorEmail: string;
   memberCount: number;
   established: string;
+  socials: SocietySocials;
+  events: SocietyEvent[];
+  recruitmentDrives: RecruitmentDrive[];
   isCustom?: boolean;
 }
 
 export interface AuthSession {
-  mode: 'society' | 'admin';
+  mode: 'society' | 'alumni' | 'admin';
   userName: string;
   userEmail: string;
   userTitle: string;
   societyId: string;
+  graduationBatch?: string;
+  alumniCompany?: string;
   loggedInAt: string;
 }
 
