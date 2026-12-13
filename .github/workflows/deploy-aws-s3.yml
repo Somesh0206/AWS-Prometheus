@@ -60,8 +60,14 @@ jobs:
             --content-type "text/html"
 
       - name: Invalidate CloudFront Cache (Optional)
-        if: steps.check_aws.outputs.configured == 'true' && secrets.CLOUDFRONT_DISTRIBUTION_ID != ''
+        if: steps.check_aws.outputs.configured == 'true'
+        env:
+          DIST_ID: ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}
         run: |
-          aws cloudfront create-invalidation \
-            --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} \
-            --paths "/*"
+          if [ -n "$DIST_ID" ]; then
+            aws cloudfront create-invalidation \
+              --distribution-id "$DIST_ID" \
+              --paths "/*"
+          else
+            echo "Skipping CloudFront invalidation (CLOUDFRONT_DISTRIBUTION_ID not set)."
+          fi
